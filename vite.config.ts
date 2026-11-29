@@ -4,7 +4,8 @@ import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
 export default defineConfig(({ command }) => {
-  const base = process.env.VITE_BASE_PATH ?? (command === 'build' ? '/a-wallet/' : '/')
+  const isVercel = Boolean(process.env.VERCEL)
+  const base = process.env.VITE_BASE_PATH ?? (isVercel ? '/' : (command === 'build' ? '/a-wallet/' : '/'))
 
   return {
     base,

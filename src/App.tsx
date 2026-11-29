@@ -76,6 +76,7 @@ export function App() {
 
   const [tab, setTab] = useState<Tab>('home');
   const [walletSubTab, setWalletSubTab] = useState<WalletSubTab>('wallets');
+  const [selectedWalletCardId, setSelectedWalletCardId] = useState<string | null>(null);
   const [txModalOpen, setTxModalOpen] = useState(false);
   const [walletModalOpen, setWalletModalOpen] = useState(false);
   const [installmentModalOpen, setInstallmentModalOpen] = useState(false);
@@ -881,41 +882,95 @@ export function App() {
                   </button>
                 </div>
 
-                <div className="space-y-2.5">
-                  {data.wallets.map((w) => (
-                    <div
-                      key={w.id}
-                      className="flex items-center justify-between rounded-2xl border border-[#E3E8E5] bg-white p-4"
-                    >
-                      <div className="flex items-center gap-3">
+                {/* Apple Wallet Stacked Cards */}
+                <div className="pt-1">
+                  {data.wallets.map((w, idx) => {
+                    const activeId = selectedWalletCardId ?? data.wallets[data.wallets.length - 1]?.id;
+                    const isExpanded = w.id === activeId;
+                    const isFirst = idx === 0;
+                    const typeLabel =
+                      w.type === 'bank'
+                        ? 'Rekening Bank'
+                        : w.type === 'ewallet'
+                          ? 'E-Wallet / QRIS'
+                          : w.type === 'cash'
+                            ? 'Uang Tunai'
+                            : 'Kartu Kredit';
+
+                    return (
+                      <div
+                        key={w.id}
+                        style={{ backgroundColor: w.color }}
+                        className={`relative overflow-hidden rounded-3xl border border-white/25 text-white transition-all duration-300 ${
+                          isFirst ? '' : '-mt-16'
+                        } ${isExpanded ? 'mb-3 pb-5 pt-4 shadow-lg' : 'pb-20 pt-4'}`}
+                      >
+                        {/* Subtle card chip & geometric accent */}
                         <div
-                          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white"
-                          style={{ backgroundColor: w.color }}
+                          aria-hidden="true"
+                          className="pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full bg-white/10"
+                        />
+
+                        {/* Card Top Strip (always visible in stack) */}
+                        <button
+                          type="button"
+                          onClick={() => setSelectedWalletCardId(w.id)}
+                          aria-expanded={isExpanded}
+                          className="relative flex w-full items-center justify-between px-5 text-left"
                         >
-                          <WalletTypeIcon type={w.type} className="h-5 w-5" />
-                        </div>
-                        <div>
-                          <p className="font-semibold text-[#1C1B1B]">{w.name}</p>
-                          <p className="text-xs uppercase text-[#5A665F]">{w.type}</p>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <span className="font-bold tabular-nums text-[#1C1B1B]">
-                          {formatIDR(walletBalances[w.id] ?? 0, data.hideBalances)}
-                        </span>
-                        {data.wallets.length > 1 && (
-                          <button
-                            type="button"
-                            onClick={() => deleteWallet(w.id)}
-                            aria-label={`Hapus dompet ${w.name}`}
-                            className="flex h-10 w-10 items-center justify-center rounded-full text-[#C4271B] hover:bg-[#FEF3F2]"
-                          >
-                            <Trash2 className="h-4 w-4" aria-hidden="true" />
-                          </button>
+                          <div className="flex items-center gap-2.5">
+                            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-white/20">
+                              <WalletTypeIcon type={w.type} className="h-4 w-4" />
+                            </span>
+                            <div>
+                              <p className="text-sm font-bold leading-tight">{w.name}</p>
+                              <p className="text-[11px] text-white/75">{typeLabel}</p>
+                            </div>
+                          </div>
+                          <span className="text-sm font-bold tabular-nums">
+                            {formatCompactIDR(walletBalances[w.id] ?? 0, data.hideBalances)}
+                          </span>
+                        </button>
+
+                        {/* Expanded Card Body */}
+                        {isExpanded && (
+                          <div className="relative mt-6 px-5">
+                            <p className="text-[11px] font-medium uppercase tracking-wider text-white/75">
+                              Saldo Tersedia
+                            </p>
+                            <p className="mt-1 text-2xl font-extrabold tracking-tight tabular-nums">
+                              {formatIDR(walletBalances[w.id] ?? 0, data.hideBalances)}
+                            </p>
+
+                            <div className="mt-5 flex items-center justify-between gap-2">
+                              <button
+                                type="button"
+                                onClick={() => setTxModalOpen(true)}
+                                className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-white/20 px-3.5 text-xs font-semibold text-white hover:bg-white/30"
+                              >
+                                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                                Catat Transaksi
+                              </button>
+                              {data.wallets.length > 1 && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    deleteWallet(w.id);
+                                    setSelectedWalletCardId(null);
+                                  }}
+                                  aria-label={`Hapus dompet ${w.name}`}
+                                  className="inline-flex min-h-9 items-center gap-1 rounded-full bg-black/20 px-3 text-xs font-semibold text-white/90 hover:bg-black/35"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                                  Hapus
+                                </button>
+                              )}
+                            </div>
+                          </div>
                         )}
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
 
                 {/* Family Sync Quick Card */}

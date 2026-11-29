@@ -1,0 +1,309 @@
+import { useState } from 'react';
+import {
+  Bell,
+  Check,
+  ChevronRight,
+  Copy,
+  Globe,
+  LogOut,
+  Shield,
+  User as UserIcon,
+  Users,
+  Wallet,
+} from 'lucide-react';
+import type { AppCurrency, AppLanguage, PentyUser } from '../types/penty';
+import { LANGUAGE_OPTIONS, useT } from '../i18n/translations';
+
+interface ProfileScreenProps {
+  language: AppLanguage;
+  currency: AppCurrency;
+  user: PentyUser | null;
+  transactionCount: number;
+  goalCount: number;
+  onUpdateUser: (patch: Partial<PentyUser>) => void;
+  onChangeLanguage: (lang: AppLanguage) => void;
+  onChangeCurrency: (curr: AppCurrency) => void;
+  onLogout: () => void;
+}
+
+const CURRENCIES: AppCurrency[] = ['IDR', 'USD', 'EUR', 'AMD'];
+
+export function ProfileScreen({
+  language,
+  currency,
+  user,
+  transactionCount,
+  goalCount,
+  onUpdateUser,
+  onChangeLanguage,
+  onChangeCurrency,
+  onLogout,
+}: ProfileScreenProps) {
+  const t = useT(language);
+  const [editing, setEditing] = useState(false);
+  const [nameDraft, setNameDraft] = useState(user?.fullName ?? '');
+  const [phoneDraft, setPhoneDraft] = useState(user?.phone ?? '');
+  const [langPickerOpen, setLangPickerOpen] = useState(false);
+  const [currPickerOpen, setCurrPickerOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  const initials = (user?.fullName || 'AW')
+    .split(' ')
+    .map((w) => w[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
+
+  const currentLangLabel =
+    LANGUAGE_OPTIONS.find((l) => l.code === language)?.nativeName ?? 'Bahasa Indonesia';
+
+  const handleSaveEdit = (e: React.FormEvent) => {
+    e.preventDefault();
+    onUpdateUser({ fullName: nameDraft.trim() || user?.fullName, phone: phoneDraft.trim() || user?.phone });
+    setEditing(false);
+  };
+
+  const handleCopyFamily = async () => {
+    if (!user?.familyCode) return;
+    await navigator.clipboard.writeText(user.familyCode);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  return (
+    <div className="space-y-5 pb-6">
+      <header className="pt-2">
+        <h1 className="text-2xl font-bold text-[#1C1B1B]">{t.profileTitle}</h1>
+      </header>
+
+      {/* User Card */}
+      <section className="rounded-2xl border border-[#E3E8E5] bg-white p-4">
+        {editing ? (
+          <form onSubmit={handleSaveEdit} className="space-y-3">
+            <input
+              type="text"
+              value={nameDraft}
+              onChange={(e) => setNameDraft(e.target.value)}
+              placeholder={t.fullName}
+              className="min-h-11 w-full rounded-xl border border-[#E3E8E5] bg-[#F5F7F6] px-3 outline-none focus-visible:border-[#047857]"
+            />
+            <input
+              type="tel"
+              value={phoneDraft}
+              onChange={(e) => setPhoneDraft(e.target.value)}
+              placeholder={t.phoneNumber}
+              className="min-h-11 w-full rounded-xl border border-[#E3E8E5] bg-[#F5F7F6] px-3 outline-none focus-visible:border-[#047857]"
+            />
+            <div className="flex gap-2">
+              <button
+                type="submit"
+                className="min-h-10 flex-1 rounded-full bg-[#047857] text-xs font-semibold text-white"
+              >
+                {t.isId ? 'Simpan' : 'Save'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setEditing(false)}
+                className="min-h-10 flex-1 rounded-full border border-[#E3E8E5] text-xs font-semibold text-[#5A665F]"
+              >
+                {t.isId ? 'Batal' : 'Cancel'}
+              </button>
+            </div>
+          </form>
+        ) : (
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#E8F5EF] text-base font-bold text-[#047857]">
+                {initials}
+              </div>
+              <div>
+                <p className="font-bold text-[#1C1B1B]">{user?.fullName || 'Guest'}</p>
+                <p className="text-xs text-[#5A665F]">{user?.phone || '+62 812 3456 7890'}</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setNameDraft(user?.fullName ?? '');
+                setPhoneDraft(user?.phone ?? '');
+                setEditing(true);
+              }}
+              className="rounded-full bg-[#E8F5EF] px-3.5 py-1.5 text-xs font-semibold text-[#047857]"
+            >
+              Edit
+            </button>
+          </div>
+        )}
+      </section>
+
+      {/* 3 Stats Row (Penty) */}
+      <section className="grid grid-cols-3 gap-2.5 text-center">
+        <div className="rounded-2xl border border-[#E3E8E5] bg-[#F5F7F6] p-3">
+          <p className="text-[11px] text-[#5A665F]">{t.isId ? 'Sejak' : 'Member since'}</p>
+          <p className="mt-1 text-xs font-bold text-[#1C1B1B]">{user?.memberSince || 'Nov 2026'}</p>
+        </div>
+        <div className="rounded-2xl border border-[#E3E8E5] bg-[#F5F7F6] p-3">
+          <p className="text-[11px] text-[#5A665F]">{t.isId ? 'Transaksi' : 'Transactions'}</p>
+          <p className="mt-1 text-xs font-bold tabular-nums text-[#1C1B1B]">{transactionCount}</p>
+        </div>
+        <div className="rounded-2xl border border-[#E3E8E5] bg-[#F5F7F6] p-3">
+          <p className="text-[11px] text-[#5A665F]">{t.tabGoals}</p>
+          <p className="mt-1 text-xs font-bold tabular-nums text-[#1C1B1B]">
+            {goalCount} {t.isId ? 'aktif' : 'active'}
+          </p>
+        </div>
+      </section>
+
+      {/* ACCOUNT Section */}
+      <section className="space-y-2">
+        <h2 className="px-1 text-xs font-bold uppercase tracking-wider text-[#5A665F]">
+          {t.account}
+        </h2>
+        <div className="divide-y divide-[#E3E8E5] rounded-2xl border border-[#E3E8E5] bg-white">
+          <button
+            type="button"
+            onClick={() => setEditing(true)}
+            className="flex min-h-13 w-full items-center justify-between px-4 text-left"
+          >
+            <span className="flex items-center gap-3 text-sm font-medium text-[#1C1B1B]">
+              <UserIcon className="h-4 w-4 text-[#047857]" aria-hidden="true" />
+              {t.personalInfo}
+            </span>
+            <ChevronRight className="h-4 w-4 text-[#5A665F]" aria-hidden="true" />
+          </button>
+
+          <div className="flex min-h-13 items-center justify-between px-4">
+            <span className="flex items-center gap-3 text-sm font-medium text-[#1C1B1B]">
+              <Shield className="h-4 w-4 text-[#047857]" aria-hidden="true" />
+              {t.security}
+            </span>
+            <span className="text-xs font-medium text-[#5A665F]">
+              PIN{user?.biometricsEnabled ? ' · Face ID' : ''}
+            </span>
+          </div>
+
+          {user?.familyCode && (
+            <button
+              type="button"
+              onClick={handleCopyFamily}
+              className="flex min-h-13 w-full items-center justify-between px-4 text-left"
+            >
+              <span className="flex items-center gap-3 text-sm font-medium text-[#1C1B1B]">
+                <Users className="h-4 w-4 text-[#047857]" aria-hidden="true" />
+                Family ID
+              </span>
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#047857]">
+                {user.familyCode}
+                {copied ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : <Copy className="h-3.5 w-3.5" aria-hidden="true" />}
+              </span>
+            </button>
+          )}
+        </div>
+      </section>
+
+      {/* PREFERENCES Section */}
+      <section className="space-y-2">
+        <h2 className="px-1 text-xs font-bold uppercase tracking-wider text-[#5A665F]">
+          {t.preferences}
+        </h2>
+        <div className="divide-y divide-[#E3E8E5] rounded-2xl border border-[#E3E8E5] bg-white">
+          <label className="flex min-h-13 items-center justify-between px-4">
+            <span className="flex items-center gap-3 text-sm font-medium text-[#1C1B1B]">
+              <Bell className="h-4 w-4 text-[#047857]" aria-hidden="true" />
+              {t.notifications}
+            </span>
+            <input
+              type="checkbox"
+              checked={user?.notificationsEnabled ?? true}
+              onChange={(e) => onUpdateUser({ notificationsEnabled: e.target.checked })}
+              className="h-5 w-5 accent-[#047857]"
+            />
+          </label>
+
+          <button
+            type="button"
+            onClick={() => setLangPickerOpen((o) => !o)}
+            className="flex min-h-13 w-full items-center justify-between px-4 text-left"
+          >
+            <span className="flex items-center gap-3 text-sm font-medium text-[#1C1B1B]">
+              <Globe className="h-4 w-4 text-[#047857]" aria-hidden="true" />
+              {t.language}
+            </span>
+            <span className="flex items-center gap-1 text-xs font-medium text-[#5A665F]">
+              {currentLangLabel}
+              <ChevronRight className="h-4 w-4" aria-hidden="true" />
+            </span>
+          </button>
+
+          {langPickerOpen && (
+            <div className="flex flex-wrap gap-2 bg-[#F5F7F6] px-4 py-3">
+              {LANGUAGE_OPTIONS.map((opt) => (
+                <button
+                  key={opt.code}
+                  type="button"
+                  onClick={() => {
+                    onChangeLanguage(opt.code);
+                    setLangPickerOpen(false);
+                  }}
+                  className={`rounded-full px-3 py-1.5 text-xs font-semibold ${
+                    language === opt.code
+                      ? 'bg-[#047857] text-white'
+                      : 'border border-[#E3E8E5] bg-white text-[#3E4943]'
+                  }`}
+                >
+                  {opt.nativeName}
+                </button>
+              ))}
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setCurrPickerOpen((o) => !o)}
+            className="flex min-h-13 w-full items-center justify-between px-4 text-left"
+          >
+            <span className="flex items-center gap-3 text-sm font-medium text-[#1C1B1B]">
+              <Wallet className="h-4 w-4 text-[#047857]" aria-hidden="true" />
+              {t.currency}
+            </span>
+            <span className="flex items-center gap-1 text-xs font-medium text-[#5A665F]">
+              {currency}
+              <ChevronRight className="h-4 w-4" aria-hidden="true" />
+            </span>
+          </button>
+
+          {currPickerOpen && (
+            <div className="flex flex-wrap gap-2 bg-[#F5F7F6] px-4 py-3">
+              {CURRENCIES.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => {
+                    onChangeCurrency(c);
+                    setCurrPickerOpen(false);
+                  }}
+                  className={`rounded-full px-3.5 py-1.5 text-xs font-semibold ${
+                    currency === c
+                      ? 'bg-[#047857] text-white'
+                      : 'border border-[#E3E8E5] bg-white text-[#3E4943]'
+                  }`}
+                >
+                  {c}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+
+      <button
+        type="button"
+        onClick={onLogout}
+        className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[#FEF3F2] text-sm font-semibold text-[#C4271B]"
+      >
+        <LogOut className="h-4 w-4" aria-hidden="true" />
+        {t.logOut}
+      </button>
+    </div>
+  );
+}

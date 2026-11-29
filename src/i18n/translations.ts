@@ -81,8 +81,8 @@ export function useT(lang: AppLanguage) {
       ? 'Kamu bisa mengganti bahasa kapan saja di Pengaturan.'
       : 'You can change your preferred language at any time in Settings.',
     localeInfo: isId
-      ? 'A-wallet otomatis menyesuaikan format mata uang dan tanggal sesuai bahasamu.'
-      : 'A-wallet automatically formats currency, date markers, and statements according to your locale.',
+      ? 'Tallyo otomatis menyesuaikan format mata uang dan tanggal sesuai bahasamu.'
+      : 'Tallyo automatically formats currency, date markers, and statements according to your locale.',
     continueBtn: isId ? 'Lanjutkan' : 'Continue',
     createAccount: isId ? 'Buat akun baru' : 'Create an account',
     createAccountSub: isId ? 'Masukkan datamu untuk mulai mencatat' : 'Enter your details to get started',
@@ -101,8 +101,8 @@ export function useT(lang: AppLanguage) {
       : 'Keep your financial records private and secure.',
     allSetTitle: isId ? 'Semua sudah siap!' : "You're all set!",
     allSetSub: isId
-      ? 'Akun A-wallet kamu sudah siap. Yuk mulai pantau setiap pengeluaranmu.'
-      : "Your A-wallet account is ready. Let's start tracking where every cent goes.",
+      ? 'Akun Tallyo kamu sudah siap. Yuk mulai pantau setiap pengeluaranmu.'
+      : "Your Tallyo account is ready. Let's start tracking where every cent goes.",
     goToHome: isId ? 'Buka Beranda' : 'Go to Home',
 
     // Tabs

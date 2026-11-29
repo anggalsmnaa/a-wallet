@@ -137,9 +137,9 @@ export function OnboardingFlow({
         <div className="flex flex-1 flex-col pt-4">
           <div className="mb-6 flex items-center gap-2.5">
             <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#047857] text-lg font-extrabold text-white">
-              A
+              T
             </div>
-            <span className="font-display text-xl font-extrabold text-[#1C1B1B]">A-wallet</span>
+            <span className="font-display text-xl font-extrabold text-[#1C1B1B]">Tallyo</span>
           </div>
 
           <h1 className="text-[28px] font-bold leading-tight text-[#1C1B1B]">
@@ -220,7 +220,7 @@ export function OnboardingFlow({
 
           <div className="mt-8 rounded-3xl bg-[#047857] p-6 text-white">
             <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-white/15 text-2xl font-extrabold">
-              A
+              T
             </div>
             <h1 className="mt-5 text-[28px] font-bold leading-tight">
               {t.isId ? 'Kendalikan uangmu tanpa ribet' : 'Track every expense in under 10 seconds'}
@@ -534,7 +534,7 @@ export function OnboardingFlow({
           <p className="mt-2 text-sm text-[#5A665F]">
             {t.isId
               ? 'Masuk lebih cepat dan pastikan hanya kamu yang bisa melihat catatan keuanganmu.'
-              : 'Unlock A-wallet faster while keeping your data private.'}
+              : 'Unlock Tallyo faster while keeping your data private.'}
           </p>
 
           <div className="mt-6 space-y-2.5 text-left">

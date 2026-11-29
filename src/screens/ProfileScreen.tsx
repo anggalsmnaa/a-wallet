@@ -47,7 +47,7 @@ export function ProfileScreen({
   const [currPickerOpen, setCurrPickerOpen] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  const initials = (user?.fullName || 'AW')
+  const initials = (user?.fullName || 'TY')
     .split(' ')
     .map((w) => w[0])
     .join('')

@@ -76,7 +76,7 @@ export function HomeScreen({
   const budgetLeft = Math.max(0, monthlyBudget - monthExpense);
 
   const firstName = user?.fullName?.split(' ')[0] || 'User';
-  const initials = (user?.fullName || 'AW')
+  const initials = (user?.fullName || 'TY')
     .split(' ')
     .map((w) => w[0])
     .join('')

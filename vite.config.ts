@@ -15,9 +15,9 @@ export default defineConfig(({ command }) => {
         registerType: 'autoUpdate',
         includeAssets: ['favicon.svg', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png'],
         manifest: {
-          name: 'A-wallet',
-          short_name: 'A-wallet',
-          description: 'Money tracker pribadi & keluarga untuk iPhone dan Android.',
+          name: 'Tallyo',
+          short_name: 'Tallyo',
+          description: 'Personal & family expense tracker — fast, calm, and offline-first.',
           theme_color: '#047857',
           background_color: '#ffffff',
           display: 'standalone',

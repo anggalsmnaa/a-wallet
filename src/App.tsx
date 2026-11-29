@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowDownLeft,
@@ -6,7 +6,6 @@ import {
   ArrowUpRight,
   CalendarClock,
   CheckCircle2,
-  Download,
   Eye,
   EyeOff,
   Home,
@@ -14,10 +13,8 @@ import {
   Plus,
   PlusCircle,
   Receipt,
-  RotateCcw,
   Search,
   Trash2,
-  Upload,
   Users,
   Wallet as WalletIcon,
   X,
@@ -68,10 +65,7 @@ export function App() {
     deleteInstallment,
     updateCategoryBudget,
     toggleHideBalances,
-    exportJSON,
-    importJSON,
     loadSampleData,
-    resetAllData,
   } = useWalletStore();
 
   const [tab, setTab] = useState<Tab>('home');
@@ -88,7 +82,6 @@ export function App() {
   const [editingBudgetId, setEditingBudgetId] = useState<string | null>(null);
   const [budgetDraft, setBudgetDraft] = useState('');
   const [statusMessage, setStatusMessage] = useState('');
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const currentMonthKey = getMonthKey(getTodayISO());
 
@@ -193,46 +186,6 @@ export function App() {
   const showToast = (msg: string) => {
     setStatusMessage(msg);
     setTimeout(() => setStatusMessage(''), 3000);
-  };
-
-  const handleExportJSON = () => {
-    const blob = new Blob([exportJSON()], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `a-wallet-backup-${getTodayISO()}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-    showToast('Backup JSON berhasil diunduh.');
-  };
-
-  const handleExportCSV = () => {
-    const header = 'Tanggal,Tipe,Dompet,Dompet Tujuan,Kategori,Nominal,Pencatat,Catatan';
-    const rows = data.transactions.map((tx) => {
-      const w = walletMap[tx.walletId]?.name ?? '';
-      const tw = tx.toWalletId ? walletMap[tx.toWalletId]?.name ?? '' : '';
-      const c = tx.categoryId ? categoryMap[tx.categoryId]?.name ?? '' : '';
-      const rec = tx.recordedBy ?? '';
-      const safeNote = `"${tx.note.replace(/"/g, '""')}"`;
-      return `${tx.date},${tx.type},"${w}","${tw}","${c}",${tx.amount},"${rec}",${safeNote}`;
-    });
-    const blob = new Blob([[header, ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `a-wallet-transaksi-${getTodayISO()}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-    showToast('File CSV berhasil diunduh.');
-  };
-
-  const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const text = await file.text();
-    const ok = importJSON(text);
-    showToast(ok ? 'Data berhasil dipulihkan!' : 'Format file backup tidak valid.');
-    e.target.value = '';
   };
 
   const initials = profile?.displayName
@@ -973,81 +926,6 @@ export function App() {
                   })}
                 </div>
 
-                {/* Family Sync Quick Card */}
-                <div className="rounded-2xl border border-[#E3E8E5] bg-[#E8F5EF] p-4">
-                  <div className="flex items-center justify-between gap-3">
-                    <div>
-                      <h2 className="text-sm font-bold text-[#047857]">Sinkronisasi Keluarga</h2>
-                      <p className="mt-0.5 text-xs text-[#3E4943]">
-                        {profile
-                          ? `Terhubung sebagai ${profile.displayName} (${profile.familyCode})`
-                          : 'Buat akun & Family ID agar suami-istri bisa saling pantau.'}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setFamilyModalOpen(true)}
-                      className="min-h-10 shrink-0 rounded-full bg-[#047857] px-4 text-xs font-semibold text-white"
-                    >
-                      {profile ? 'Kelola' : 'Atur Akun'}
-                    </button>
-                  </div>
-                </div>
-
-                {/* Backup & Data */}
-                <div className="space-y-3 rounded-2xl border border-[#E3E8E5] bg-[#F5F7F6] p-4">
-                  <h2 className="text-sm font-bold text-[#1C1B1B]">Cadangkan & Kelola Data</h2>
-                  <p className="text-xs text-[#5A665F]">
-                    Unduh backup JSON atau export ke Excel/CSV kapan saja.
-                  </p>
-
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <button
-                      type="button"
-                      onClick={handleExportJSON}
-                      className="flex min-h-11 items-center justify-center gap-2 rounded-full border border-[#E3E8E5] bg-white text-xs font-semibold text-[#1C1B1B]"
-                    >
-                      <Download className="h-4 w-4" aria-hidden="true" />
-                      Backup JSON
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => fileInputRef.current?.click()}
-                      className="flex min-h-11 items-center justify-center gap-2 rounded-full border border-[#E3E8E5] bg-white text-xs font-semibold text-[#1C1B1B]"
-                    >
-                      <Upload className="h-4 w-4" aria-hidden="true" />
-                      Restore JSON
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleExportCSV}
-                      className="flex min-h-11 items-center justify-center gap-2 rounded-full border border-[#E3E8E5] bg-white text-xs font-semibold text-[#1C1B1B]"
-                    >
-                      <Download className="h-4 w-4" aria-hidden="true" />
-                      Export CSV
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (window.confirm('Reset semua transaksi, dompet, dan cicilan ke awal?')) {
-                          resetAllData();
-                          showToast('Data berhasil di-reset.');
-                        }
-                      }}
-                      className="flex min-h-11 items-center justify-center gap-2 rounded-full border border-[#C4271B]/25 bg-[#FEF3F2] text-xs font-semibold text-[#C4271B]"
-                    >
-                      <RotateCcw className="h-4 w-4" aria-hidden="true" />
-                      Reset Data
-                    </button>
-                  </div>
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="application/json"
-                    onChange={handleImportFile}
-                    className="hidden"
-                  />
-                </div>
               </>
             ) : (
               <>

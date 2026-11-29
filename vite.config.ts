@@ -4,7 +4,7 @@ import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
 export default defineConfig(({ command }) => {
-  const base = command === 'build' ? '/a-wallet/' : '/'
+  const base = process.env.VITE_BASE_PATH ?? (command === 'build' ? '/a-wallet/' : '/')
 
   return {
     base,
@@ -17,9 +17,9 @@ export default defineConfig(({ command }) => {
         manifest: {
           name: 'A-wallet',
           short_name: 'A-wallet',
-          description: 'Money tracker pribadi untuk iPhone: cepat, offline-first, dan aman.',
-          theme_color: '#059669',
-          background_color: '#0b0f14',
+          description: 'Money tracker pribadi & keluarga untuk iPhone dan Android.',
+          theme_color: '#047857',
+          background_color: '#ffffff',
           display: 'standalone',
           orientation: 'portrait',
           scope: base,

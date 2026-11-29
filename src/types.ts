@@ -1,6 +1,5 @@
 export type WalletType = 'cash' | 'bank' | 'ewallet' | 'credit';
 export type TransactionType = 'expense' | 'income' | 'transfer';
-export type ThemePreference = 'system' | 'light' | 'dark';
 
 export type CategoryIconName =
   | 'utensils'
@@ -41,6 +40,7 @@ export interface Transaction {
   note: string;
   date: string; // YYYY-MM-DD
   createdAt: number;
+  recordedBy?: string; // Name of family member (e.g. "Andi" or "Siti")
 }
 
 export interface Installment {
@@ -52,6 +52,21 @@ export interface Installment {
   dueDay: number; // 1 - 31
   principalAmount?: number;
   lastPaidMonth?: string; // YYYY-MM
+}
+
+export interface FamilyMember {
+  id: string;
+  name: string;
+  role: 'owner' | 'member';
+}
+
+export interface FamilyProfile {
+  userId: string;
+  displayName: string;
+  email?: string;
+  familyId: string;
+  familyCode: string; // e.g. FAM-8821
+  members: FamilyMember[];
 }
 
 export interface WalletData {

@@ -1,26 +1,22 @@
-# DESIGN.md — A-wallet
+# DESIGN.md — A-wallet (Penty Light Mode Direction)
 
 ## Product Identity
 - **Name:** A-wallet
-- **Purpose:** Personal mobile-first money & budget tracker for iPhone (PWA, offline-first).
-- **Dials:** `ENERGY 2` (crisp financial clarity) / `RHYTHM 2` (consistent card & list rhythm anchored by a solid net-worth card) / `MOTION 1` (subtle press/transition states only, no loops).
+- **Purpose:** Personal & Family Expense Tracker for iPhone (PWA) and Android (APK).
+- **Aesthetic:** Modern minimalist fintech inspired by Penty UX/UI Case Study — clean, calm, flat & border-driven (`#FFFFFF` canvas, `#F5F7F6` subtle surface, `#E3E8E5` 1px hairline borders).
+- **Dials:** `ENERGY 2` / `RHYTHM 2` / `MOTION 1`.
 
-## Color Palette (R-01, R-29)
-- **Neutrals:** Light surface `#f6f7f5` / `#ffffff`; Dark surface `#0b0f14` / `#131922`.
-- **Core & Accent:**
-  - Primary Accent (Income / Positive / Primary CTA): Emerald (`#059669` light, `#10b981` dark)
-  - Secondary Core (Wallet / Secondary): Deep Teal (`#0f766e`)
-  - Semantic Destructive / Expense: Rose (`#e11d48`)
-  - Neutral / Transfer: Slate (`#475569`)
+## Color System
+- **Primary Brand & Accent:** `#047857` (Forest/Emerald Green), `#065F46` (Pressed/Geometric accent), `#E8F5EF` (Soft Mint pill indicator & subtle badge).
+- **Text:** `#1C1B1B` (Primary), `#3E4943` (Secondary), `#5A665F` (Tertiary).
+- **Feedback:** `#C4271B` / `#FEF3F2` (Error/Delete), `#FCF4DA` / `#DEB223` (Gentle Budget Warning).
+- **Category Palette:** `#CC6F2C` (Food), `#6B7342` (Shopping), `#5C72AB` (Transport), `#DEB223` (Health), `#3D4A52` (Bills), `#8A5A83` (Entertainment).
 
-## Typography (R-06)
-- System UI stack (`-apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif`) for native iOS legibility and zero webfont layout shift, with `tabular-nums` on all currency values.
+## Typography
+- **Plus Jakarta Sans:** App headers & section titles.
+- **Inter:** UI controls, transaction items, and `tabular-nums` financial numbers.
 
-## Radius, Elevation & Glassmorphism (R-10, R-11, R-12)
-- **Radius Scale:** `rounded-lg` (8px) for compact inputs/chips, `rounded-2xl` (16px) for cards, buttons, and dialogs, `rounded-full` reserved for the primary `+` FAB and color swatches.
-- **Shadows:** Flat bordered surfaces by default; `shadow-lg` reserved strictly for the floating `+` FAB and `<dialog>` modals.
-- **Glassmorphism:** `backdrop-blur-md` on the fixed bottom `<nav>` only (1 element).
-
-## Iconography & Assets (R-04, R-23)
-- **Icons:** `lucide-react` (1.75px stroke) chosen for consistent Retina clarity across iOS Safari; no decorative emoji or generic AI icons (`Sparkles`).
-- **App Icon:** Geometric `A` monogram in emerald (`#059669`) as a clean placeholder until a custom brand mark is requested.
+## Components
+- **Hero Balance Card:** Solid `#047857` with subtle geometric corner accents, privacy eye toggle, and two semi-transparent dark emerald sub-panels for Income & Expenses.
+- **Quick Actions Row:** Circular action buttons directly below the Hero card (`Catat`, `Cicilan`, `Anggaran`, `Keluarga`).
+- **Bottom Navigation:** 5 fixed tabs (`Beranda`, `Transaksi`, `Catat +`, `Anggaran`, `Dompet`) with Material-3 / Penty style `#E8F5EF` pill indicator behind the active icon.

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { X } from 'lucide-react';
+import { Check, X } from 'lucide-react';
 import type { Category, TransactionType, Wallet } from '../types';
 import { getTodayISO } from '../utils/format';
 import { CategoryIcon } from './CategoryIcon';
@@ -148,14 +148,9 @@ export function TransactionModal({
     <dialog
       ref={dialogRef}
       aria-labelledby="tx-modal-title"
-      className="m-auto w-[min(100%-1.5rem,28rem)] rounded-2xl border p-0 shadow-lg"
-      style={{
-        backgroundColor: 'var(--bg-card)',
-        color: 'var(--text-primary)',
-        borderColor: 'var(--border-subtle)',
-      }}
+      className="m-auto w-[min(100%-1.5rem,28rem)] rounded-3xl border border-[#E3E8E5] bg-white p-0 text-[#1C1B1B]"
     >
-      <div className="flex items-center justify-between border-b px-5 py-4" style={{ borderColor: 'var(--border-subtle)' }}>
+      <div className="flex items-center justify-between border-b border-[#E3E8E5] px-5 py-4">
         <h1 id="tx-modal-title" className="text-lg font-bold">
           Catat Transaksi
         </h1>
@@ -163,14 +158,15 @@ export function TransactionModal({
           type="button"
           onClick={() => dialogRef.current?.close()}
           aria-label="Tutup dialog"
-          className="flex h-11 w-11 items-center justify-center rounded-lg transition-colors hover:bg-black/5 dark:hover:bg-white/10"
+          className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-[#F5F7F6]"
         >
           <X className="h-5 w-5" aria-hidden="true" />
         </button>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-4 p-5" noValidate>
-        <fieldset className="grid grid-cols-3 gap-1.5 rounded-2xl p-1" style={{ backgroundColor: 'var(--bg-elevated)' }}>
+        {/* Penty Segmented Pill Control */}
+        <fieldset className="grid grid-cols-3 gap-1 rounded-full bg-[#F5F7F6] p-1">
           <legend className="sr-only">Jenis Transaksi</legend>
           {(
             [
@@ -185,14 +181,14 @@ export function TransactionModal({
                 key={item.id}
                 type="button"
                 onClick={() => handleTypeChange(item.id)}
-                className={`min-h-11 rounded-lg text-sm font-semibold transition-colors ${
+                className={`min-h-10 rounded-full text-sm font-semibold transition-colors ${
                   active
                     ? item.id === 'expense'
-                      ? 'bg-rose-600 text-white'
+                      ? 'bg-[#1C1B1B] text-white'
                       : item.id === 'income'
-                        ? 'bg-emerald-600 text-white'
-                        : 'bg-slate-600 text-white'
-                    : 'opacity-75 hover:opacity-100'
+                        ? 'bg-[#047857] text-white'
+                        : 'bg-[#3E4943] text-white'
+                    : 'text-[#5A665F] hover:text-[#1C1B1B]'
                 }`}
               >
                 {item.label}
@@ -201,12 +197,13 @@ export function TransactionModal({
           })}
         </fieldset>
 
+        {/* Amount (Amount comes first, Penty-style centered large display) */}
         <div>
-          <label htmlFor="tx-amount" className="mb-1.5 block text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+          <label htmlFor="tx-amount" className="mb-1.5 block text-xs font-semibold text-[#5A665F]">
             Nominal (Rp)
           </label>
           <div className="relative flex items-center">
-            <span className="pointer-events-none absolute left-4 text-lg font-bold" style={{ color: 'var(--text-muted)' }}>
+            <span className="pointer-events-none absolute left-4 text-lg font-bold text-[#5A665F]">
               Rp
             </span>
             <input
@@ -221,24 +218,16 @@ export function TransactionModal({
               onChange={(e) => handleAmountChange(e.target.value)}
               placeholder="0"
               aria-invalid={error ? 'true' : undefined}
-              className="min-h-13 w-full rounded-2xl border pl-12 pr-4 text-2xl font-bold outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
-              style={{
-                backgroundColor: 'var(--bg-elevated)',
-                borderColor: 'var(--border-subtle)',
-              }}
+              className="min-h-14 w-full rounded-2xl border border-[#E3E8E5] bg-[#F5F7F6] pl-12 pr-4 text-2xl font-bold tabular-nums outline-none focus-visible:border-[#047857] focus-visible:bg-white"
             />
           </div>
-          <div className="mt-2 flex flex-wrap gap-1.5">
+          <div className="mt-2.5 flex flex-wrap gap-1.5">
             {QUICK_AMOUNTS.map((amt) => (
               <button
                 key={amt}
                 type="button"
                 onClick={() => handleAmountChange(String(amt))}
-                className="rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors hover:border-emerald-500"
-                style={{
-                  backgroundColor: 'var(--bg-elevated)',
-                  borderColor: 'var(--border-subtle)',
-                }}
+                className="rounded-full border border-[#E3E8E5] bg-[#F5F7F6] px-3.5 py-1.5 text-xs font-semibold text-[#3E4943] transition-colors hover:border-[#047857] hover:bg-[#E8F5EF] hover:text-[#047857]"
               >
                 +{amt / 1000}rb
               </button>
@@ -246,9 +235,10 @@ export function TransactionModal({
           </div>
         </div>
 
+        {/* Wallets */}
         <div className={type === 'transfer' ? 'grid grid-cols-2 gap-3' : ''}>
           <div>
-            <label htmlFor="tx-wallet" className="mb-1.5 block text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+            <label htmlFor="tx-wallet" className="mb-1.5 block text-xs font-semibold text-[#5A665F]">
               {type === 'transfer' ? 'Dari Dompet' : 'Dompet'}
             </label>
             <select
@@ -256,11 +246,7 @@ export function TransactionModal({
               name="walletId"
               value={walletId}
               onChange={(e) => setWalletId(e.target.value)}
-              className="min-h-12 w-full rounded-lg border px-3 font-medium outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
-              style={{
-                backgroundColor: 'var(--bg-elevated)',
-                borderColor: 'var(--border-subtle)',
-              }}
+              className="min-h-12 w-full rounded-xl border border-[#E3E8E5] bg-[#F5F7F6] px-3 font-medium outline-none focus-visible:border-[#047857]"
             >
               {wallets.map((w) => (
                 <option key={w.id} value={w.id}>
@@ -272,7 +258,7 @@ export function TransactionModal({
 
           {type === 'transfer' && (
             <div>
-              <label htmlFor="tx-to-wallet" className="mb-1.5 block text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+              <label htmlFor="tx-to-wallet" className="mb-1.5 block text-xs font-semibold text-[#5A665F]">
                 Ke Dompet
               </label>
               <select
@@ -280,11 +266,7 @@ export function TransactionModal({
                 name="toWalletId"
                 value={toWalletId}
                 onChange={(e) => setToWalletId(e.target.value)}
-                className="min-h-12 w-full rounded-lg border px-3 font-medium outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
-                style={{
-                  backgroundColor: 'var(--bg-elevated)',
-                  borderColor: 'var(--border-subtle)',
-                }}
+                className="min-h-12 w-full rounded-xl border border-[#E3E8E5] bg-[#F5F7F6] px-3 font-medium outline-none focus-visible:border-[#047857]"
               >
                 {wallets.map((w) => (
                   <option key={w.id} value={w.id}>
@@ -296,9 +278,10 @@ export function TransactionModal({
           )}
         </div>
 
+        {/* Category Grid */}
         {type !== 'transfer' && (
           <div>
-            <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+            <span className="mb-1.5 block text-xs font-semibold text-[#5A665F]">
               Kategori
             </span>
             <div className="grid grid-cols-4 gap-2">
@@ -309,22 +292,17 @@ export function TransactionModal({
                     key={cat.id}
                     type="button"
                     onClick={() => setCategoryId(cat.id)}
-                    className={`flex min-h-14 flex-col items-center justify-center rounded-2xl border p-1.5 text-center transition-colors ${
+                    className={`relative flex min-h-15 flex-col items-center justify-center rounded-2xl border p-1.5 text-center transition-colors ${
                       selected
-                        ? 'border-emerald-500 bg-emerald-500/15 ring-1 ring-emerald-500'
-                        : 'hover:border-emerald-500/40'
+                        ? 'border-[#047857] bg-[#E8F5EF] text-[#047857]'
+                        : 'border-[#E3E8E5] bg-[#F5F7F6] text-[#3E4943] hover:border-[#047857]/40'
                     }`}
-                    style={
-                      selected
-                        ? undefined
-                        : {
-                            backgroundColor: 'var(--bg-elevated)',
-                            borderColor: 'var(--border-subtle)',
-                          }
-                    }
                   >
+                    {selected && (
+                      <Check className="absolute right-1.5 top-1.5 h-3 w-3 text-[#047857]" aria-hidden="true" />
+                    )}
                     <CategoryIcon name={cat.icon} className="h-4 w-4" />
-                    <span className="mt-1 line-clamp-1 text-[11px] font-medium">{cat.name}</span>
+                    <span className="mt-1 line-clamp-1 text-[11px] font-semibold">{cat.name}</span>
                   </button>
                 );
               })}
@@ -332,10 +310,11 @@ export function TransactionModal({
           </div>
         )}
 
+        {/* Note & Date */}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
-            <label htmlFor="tx-note" className="mb-1.5 block text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
-              Catatan
+            <label htmlFor="tx-note" className="mb-1.5 block text-xs font-semibold text-[#5A665F]">
+              Catatan (opsional)
             </label>
             <input
               id="tx-note"
@@ -345,15 +324,11 @@ export function TransactionModal({
               value={note}
               onChange={(e) => setNote(e.target.value)}
               placeholder="Misal: Kopi susu"
-              className="min-h-12 w-full rounded-lg border px-3 outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
-              style={{
-                backgroundColor: 'var(--bg-elevated)',
-                borderColor: 'var(--border-subtle)',
-              }}
+              className="min-h-12 w-full rounded-xl border border-[#E3E8E5] bg-[#F5F7F6] px-3 outline-none focus-visible:border-[#047857] focus-visible:bg-white"
             />
           </div>
           <div>
-            <label htmlFor="tx-date" className="mb-1.5 block text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+            <label htmlFor="tx-date" className="mb-1.5 block text-xs font-semibold text-[#5A665F]">
               Tanggal
             </label>
             <input
@@ -362,24 +337,20 @@ export function TransactionModal({
               type="date"
               value={date}
               onChange={(e) => setDate(e.target.value)}
-              className="min-h-12 w-full rounded-lg border px-3 outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
-              style={{
-                backgroundColor: 'var(--bg-elevated)',
-                borderColor: 'var(--border-subtle)',
-              }}
+              className="min-h-12 w-full rounded-xl border border-[#E3E8E5] bg-[#F5F7F6] px-3 outline-none focus-visible:border-[#047857] focus-visible:bg-white"
             />
           </div>
         </div>
 
         {error && (
-          <p role="alert" className="rounded-lg bg-rose-500/15 px-3 py-2 text-sm font-medium text-rose-500">
+          <p role="alert" className="rounded-xl bg-[#FEF3F2] px-3 py-2 text-xs font-semibold text-[#C4271B]">
             {error}
           </p>
         )}
 
         <button
           type="submit"
-          className="min-h-12 w-full rounded-2xl bg-emerald-600 px-4 font-semibold text-white transition-colors active:bg-emerald-700 hover:bg-emerald-500"
+          className="min-h-12 w-full rounded-full bg-[#047857] px-4 font-semibold text-white transition-colors hover:bg-[#065F46]"
         >
           Simpan Transaksi
         </button>

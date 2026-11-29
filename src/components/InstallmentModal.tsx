@@ -122,14 +122,9 @@ export function InstallmentModal({ open, onClose, onSave }: InstallmentModalProp
     <dialog
       ref={dialogRef}
       aria-labelledby="inst-modal-title"
-      className="m-auto w-[min(100%-1.5rem,28rem)] rounded-2xl border p-0 shadow-lg"
-      style={{
-        backgroundColor: 'var(--bg-card)',
-        color: 'var(--text-primary)',
-        borderColor: 'var(--border-subtle)',
-      }}
+      className="m-auto w-[min(100%-1.5rem,28rem)] rounded-3xl border border-[#E3E8E5] bg-white p-0 text-[#1C1B1B]"
     >
-      <div className="flex items-center justify-between border-b px-5 py-4" style={{ borderColor: 'var(--border-subtle)' }}>
+      <div className="flex items-center justify-between border-b border-[#E3E8E5] px-5 py-4">
         <h1 id="inst-modal-title" className="text-lg font-bold">
           Tambah Cicilan / Hutang
         </h1>
@@ -137,7 +132,7 @@ export function InstallmentModal({ open, onClose, onSave }: InstallmentModalProp
           type="button"
           onClick={() => dialogRef.current?.close()}
           aria-label="Tutup dialog"
-          className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-black/5 dark:hover:bg-white/10"
+          className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-[#F5F7F6]"
         >
           <X className="h-5 w-5" aria-hidden="true" />
         </button>
@@ -145,7 +140,7 @@ export function InstallmentModal({ open, onClose, onSave }: InstallmentModalProp
 
       <form onSubmit={handleSubmit} className="space-y-4 p-5" noValidate>
         <div>
-          <label htmlFor="inst-name" className="mb-1.5 block text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+          <label htmlFor="inst-name" className="mb-1.5 block text-xs font-semibold text-[#5A665F]">
             Nama Cicilan
           </label>
           <input
@@ -160,13 +155,12 @@ export function InstallmentModal({ open, onClose, onSave }: InstallmentModalProp
               if (error) setError('');
             }}
             placeholder="Misal: SPayLater HP, Cicilan Motor"
-            className="min-h-12 w-full rounded-lg border px-3 outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
-            style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+            className="min-h-12 w-full rounded-xl border border-[#E3E8E5] bg-[#F5F7F6] px-3 outline-none focus-visible:border-[#047857] focus-visible:bg-white"
           />
         </div>
 
         <div>
-          <label htmlFor="inst-monthly" className="mb-1.5 block text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+          <label htmlFor="inst-monthly" className="mb-1.5 block text-xs font-semibold text-[#5A665F]">
             Cicilan per Bulan (Rp)
           </label>
           <input
@@ -181,14 +175,13 @@ export function InstallmentModal({ open, onClose, onSave }: InstallmentModalProp
               if (error) setError('');
             }}
             placeholder="0"
-            className="min-h-12 w-full rounded-lg border px-3 font-bold outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
-            style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+            className="min-h-12 w-full rounded-xl border border-[#E3E8E5] bg-[#F5F7F6] px-3 font-bold outline-none focus-visible:border-[#047857] focus-visible:bg-white"
           />
         </div>
 
         <div className="grid grid-cols-3 gap-2.5">
           <div>
-            <label htmlFor="inst-tenor" className="mb-1.5 block text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+            <label htmlFor="inst-tenor" className="mb-1.5 block text-xs font-semibold text-[#5A665F]">
               Tenor (Bln)
             </label>
             <input
@@ -198,12 +191,11 @@ export function InstallmentModal({ open, onClose, onSave }: InstallmentModalProp
               inputMode="numeric"
               value={totalMonths}
               onChange={(e) => setTotalMonths(e.target.value.replace(/\D/g, ''))}
-              className="min-h-12 w-full rounded-lg border px-3 outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
-              style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+              className="min-h-12 w-full rounded-xl border border-[#E3E8E5] bg-[#F5F7F6] px-3 outline-none focus-visible:border-[#047857]"
             />
           </div>
           <div>
-            <label htmlFor="inst-paid" className="mb-1.5 block text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+            <label htmlFor="inst-paid" className="mb-1.5 block text-xs font-semibold text-[#5A665F]">
               Terbayar
             </label>
             <input
@@ -213,12 +205,11 @@ export function InstallmentModal({ open, onClose, onSave }: InstallmentModalProp
               inputMode="numeric"
               value={paidMonths}
               onChange={(e) => setPaidMonths(e.target.value.replace(/\D/g, ''))}
-              className="min-h-12 w-full rounded-lg border px-3 outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
-              style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+              className="min-h-12 w-full rounded-xl border border-[#E3E8E5] bg-[#F5F7F6] px-3 outline-none focus-visible:border-[#047857]"
             />
           </div>
           <div>
-            <label htmlFor="inst-due" className="mb-1.5 block text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+            <label htmlFor="inst-due" className="mb-1.5 block text-xs font-semibold text-[#5A665F]">
               Jatuh Tempo
             </label>
             <input
@@ -229,14 +220,13 @@ export function InstallmentModal({ open, onClose, onSave }: InstallmentModalProp
               value={dueDay}
               onChange={(e) => setDueDay(e.target.value.replace(/\D/g, ''))}
               placeholder="Tgl"
-              className="min-h-12 w-full rounded-lg border px-3 outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
-              style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+              className="min-h-12 w-full rounded-xl border border-[#E3E8E5] bg-[#F5F7F6] px-3 outline-none focus-visible:border-[#047857]"
             />
           </div>
         </div>
 
         <div>
-          <label htmlFor="inst-principal" className="mb-1.5 block text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+          <label htmlFor="inst-principal" className="mb-1.5 block text-xs font-semibold text-[#5A665F]">
             Pokok Pinjaman (Opsional, untuk hitung bunga)
           </label>
           <input
@@ -247,26 +237,19 @@ export function InstallmentModal({ open, onClose, onSave }: InstallmentModalProp
             value={rawPrincipal ? new Intl.NumberFormat('id-ID').format(Number(rawPrincipal)) : ''}
             onChange={(e) => setRawPrincipal(e.target.value.replace(/\D/g, ''))}
             placeholder="Kosongkan jika tidak perlu hitung bunga"
-            className="min-h-12 w-full rounded-lg border px-3 outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
-            style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+            className="min-h-12 w-full rounded-xl border border-[#E3E8E5] bg-[#F5F7F6] px-3 outline-none focus-visible:border-[#047857] focus-visible:bg-white"
           />
         </div>
 
         {interestPreview && (
-          <div
-            className="rounded-lg border px-3 py-2.5 text-xs"
-            style={{
-              backgroundColor: 'var(--bg-elevated)',
-              borderColor: 'var(--border-subtle)',
-            }}
-          >
-            <div className="flex justify-between">
-              <span style={{ color: 'var(--text-muted)' }}>Total Bayar ({totalMonths} bln)</span>
+          <div className="rounded-2xl border border-[#E3E8E5] bg-[#FCF4DA] px-3.5 py-2.5 text-xs">
+            <div className="flex justify-between text-[#3E4943]">
+              <span>Total Bayar ({totalMonths} bln)</span>
               <span className="font-semibold tabular-nums">{formatIDR(interestPreview.totalPay)}</span>
             </div>
             <div className="mt-1 flex justify-between">
-              <span style={{ color: 'var(--text-muted)' }}>Estimasi Bunga</span>
-              <span className="font-semibold text-rose-600 tabular-nums dark:text-rose-400">
+              <span className="text-[#3E4943]">Estimasi Bunga</span>
+              <span className="font-bold text-[#C4271B] tabular-nums">
                 {interestPreview.interest >= 0 ? formatIDR(interestPreview.interest) : 'Rp 0'} ({interestPreview.pct}%)
               </span>
             </div>
@@ -274,14 +257,14 @@ export function InstallmentModal({ open, onClose, onSave }: InstallmentModalProp
         )}
 
         {error && (
-          <p role="alert" className="rounded-lg bg-rose-500/15 px-3 py-2 text-sm font-medium text-rose-500">
+          <p role="alert" className="rounded-xl bg-[#FEF3F2] px-3 py-2 text-xs font-semibold text-[#C4271B]">
             {error}
           </p>
         )}
 
         <button
           type="submit"
-          className="min-h-12 w-full rounded-2xl bg-emerald-600 px-4 font-semibold text-white transition-colors hover:bg-emerald-500"
+          className="min-h-12 w-full rounded-full bg-[#047857] px-4 font-semibold text-white transition-colors hover:bg-[#065F46]"
         >
           Simpan Cicilan
         </button>

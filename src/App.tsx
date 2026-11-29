@@ -36,6 +36,7 @@ import { WalletModal } from './components/WalletModal';
 import { InstallmentModal } from './components/InstallmentModal';
 import { FamilyModal } from './components/FamilyModal';
 import { CategoryIcon } from './components/CategoryIcon';
+import { WalletIcon as WalletTypeIcon } from './components/WalletIcon';
 import type { Transaction } from './types';
 
 type Tab = 'home' | 'transactions' | 'budget' | 'wallets';
@@ -575,7 +576,12 @@ export function App() {
                     className="min-w-[9.5rem] shrink-0 rounded-2xl border border-[#E3E8E5] bg-[#F5F7F6] p-3.5"
                   >
                     <div className="flex items-center gap-2">
-                      <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: w.color }} />
+                      <span
+                        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-white"
+                        style={{ backgroundColor: w.color }}
+                      >
+                        <WalletTypeIcon type={w.type} className="h-3.5 w-3.5" />
+                      </span>
                       <span className="truncate text-xs font-semibold text-[#3E4943]">{w.name}</span>
                     </div>
                     <p className="mt-2 font-bold tabular-nums text-[#1C1B1B]">
@@ -882,7 +888,12 @@ export function App() {
                       className="flex items-center justify-between rounded-2xl border border-[#E3E8E5] bg-white p-4"
                     >
                       <div className="flex items-center gap-3">
-                        <div className="h-10 w-10 rounded-xl" style={{ backgroundColor: w.color }} />
+                        <div
+                          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white"
+                          style={{ backgroundColor: w.color }}
+                        >
+                          <WalletTypeIcon type={w.type} className="h-5 w-5" />
+                        </div>
                         <div>
                           <p className="font-semibold text-[#1C1B1B]">{w.name}</p>
                           <p className="text-xs uppercase text-[#5A665F]">{w.type}</p>

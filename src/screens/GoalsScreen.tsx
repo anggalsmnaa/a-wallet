@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   Check,
@@ -6,6 +6,7 @@ import {
   Laptop,
   Plane,
   Plus,
+  RotateCcw,
   Shield,
   Trash2,
   X,
@@ -26,6 +27,7 @@ interface GoalsScreenProps {
   onAddGoal: (goal: Omit<PentyGoal, 'id' | 'deposits'>) => void;
   onDeposit: (goalId: string, amount: number, note: string) => void;
   onDeleteGoal: (goalId: string) => void;
+  onRestoreGoal: (goal: PentyGoal) => void;
 }
 
 const POPULAR_IDEAS: {
@@ -101,6 +103,7 @@ export function GoalsScreen({
   onAddGoal,
   onDeposit,
   onDeleteGoal,
+  onRestoreGoal,
 }: GoalsScreenProps) {
   const t = useT(language);
   const numLocale = getNumberLocale(currency, language);
@@ -109,6 +112,14 @@ export function GoalsScreen({
   const [createOpen, setCreateOpen] = useState(false);
   const [depositOpen, setDepositOpen] = useState(false);
   const [celebrateGoal, setCelebrateGoal] = useState<PentyGoal | null>(null);
+  const [confirmDeleteGoal, setConfirmDeleteGoal] = useState(false);
+  const [undoGoal, setUndoGoal] = useState<PentyGoal | null>(null);
+
+  useEffect(() => {
+    if (!undoGoal) return;
+    const timer = setTimeout(() => setUndoGoal(null), 5000);
+    return () => clearTimeout(timer);
+  }, [undoGoal]);
 
   // Create form state
   const [gName, setGName] = useState('');
@@ -217,7 +228,10 @@ export function GoalsScreen({
         <div className="flex items-center justify-between pt-2">
           <button
             type="button"
-            onClick={() => setSelectedId(null)}
+            onClick={() => {
+              setConfirmDeleteGoal(false);
+              setSelectedId(null);
+            }}
             aria-label={t.backAria}
             className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-[#F5F7F6]"
           >
@@ -225,16 +239,43 @@ export function GoalsScreen({
           </button>
           <button
             type="button"
-            onClick={() => {
-              onDeleteGoal(selectedGoal.id);
-              setSelectedId(null);
-            }}
+            onClick={() => setConfirmDeleteGoal((c) => !c)}
             aria-label={t.deleteAria}
             className="flex h-10 w-10 items-center justify-center rounded-full text-[#C4271B] hover:bg-[#FEF3F2]"
           >
             <Trash2 className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
+
+        {confirmDeleteGoal && (
+          <div className="space-y-2.5 rounded-2xl border border-[#C4271B]/25 bg-[#FEF3F2] p-3.5">
+            <p className="text-center text-xs font-semibold text-[#C4271B]">
+              {t.confirmDeleteGoal}
+            </p>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmDeleteGoal(false)}
+                className="min-h-10 flex-1 rounded-full border border-[#E3E8E5] bg-white text-xs font-semibold text-[#5A665F]"
+              >
+                {t.cancelBtn}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const deleted = selectedGoal;
+                  onDeleteGoal(deleted.id);
+                  setConfirmDeleteGoal(false);
+                  setSelectedId(null);
+                  setUndoGoal(deleted);
+                }}
+                className="min-h-10 flex-1 rounded-full bg-[#C4271B] text-xs font-semibold text-white"
+              >
+                {t.confirmDeleteBtn}
+              </button>
+            </div>
+          </div>
+        )}
 
         <div className="text-center">
           <div
@@ -550,6 +591,24 @@ export function GoalsScreen({
               {t.saveGoalBtn}
             </button>
           </form>
+        </div>
+      )}
+
+      {/* 5-second Undo Toast for deleted goal */}
+      {undoGoal && (
+        <div className="fixed bottom-20 left-4 right-4 z-40 mx-auto flex max-w-lg items-center justify-between rounded-2xl bg-[#1C1B1B] px-4 py-3 text-white shadow-lg">
+          <span className="text-xs font-medium">{t.goalDeletedToast}</span>
+          <button
+            type="button"
+            onClick={() => {
+              onRestoreGoal(undoGoal);
+              setUndoGoal(null);
+            }}
+            className="inline-flex items-center gap-1 rounded-full bg-[#047857] px-3 py-1 text-xs font-semibold text-white"
+          >
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+            {t.undoBtn}
+          </button>
         </div>
       )}
     </div>

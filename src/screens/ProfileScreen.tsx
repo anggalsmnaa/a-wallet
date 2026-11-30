@@ -7,6 +7,7 @@ import {
   Globe,
   LogOut,
   Shield,
+  Trash2,
   User as UserIcon,
   Users,
   Wallet,
@@ -20,9 +21,11 @@ interface ProfileScreenProps {
   user: PentyUser | null;
   transactionCount: number;
   goalCount: number;
+  hasDemoData: boolean;
   onUpdateUser: (patch: Partial<PentyUser>) => void;
   onChangeLanguage: (lang: AppLanguage) => void;
   onChangeCurrency: (curr: AppCurrency) => void;
+  onClearDemo: () => void;
   onLogout: () => void;
 }
 
@@ -34,9 +37,11 @@ export function ProfileScreen({
   user,
   transactionCount,
   goalCount,
+  hasDemoData,
   onUpdateUser,
   onChangeLanguage,
   onChangeCurrency,
+  onClearDemo,
   onLogout,
 }: ProfileScreenProps) {
   const t = useT(language);
@@ -46,6 +51,8 @@ export function ProfileScreen({
   const [langPickerOpen, setLangPickerOpen] = useState(false);
   const [currPickerOpen, setCurrPickerOpen] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [confirmClearDemo, setConfirmClearDemo] = useState(false);
+  const [confirmLogout, setConfirmLogout] = useState(false);
 
   const initials = (user?.fullName || user?.username || 'TY')
     .split(' ')
@@ -302,14 +309,77 @@ export function ProfileScreen({
         </div>
       </section>
 
-      <button
-        type="button"
-        onClick={onLogout}
-        className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[#FEF3F2] text-sm font-semibold text-[#C4271B]"
-      >
-        <LogOut className="h-4 w-4" aria-hidden="true" />
-        {t.logOut}
-      </button>
+      {hasDemoData && (
+        confirmClearDemo ? (
+          <div className="space-y-2.5 rounded-2xl border border-[#C4271B]/25 bg-[#FEF3F2] p-4">
+            <p className="text-sm font-bold text-[#C4271B]">{t.clearDemoConfirmTitle}</p>
+            <p className="text-xs text-[#3E4943]">{t.clearDemoConfirmSub}</p>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmClearDemo(false)}
+                className="min-h-10 flex-1 rounded-full border border-[#E3E8E5] bg-white text-xs font-semibold text-[#5A665F]"
+              >
+                {t.cancelBtn}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onClearDemo();
+                  setConfirmClearDemo(false);
+                }}
+                className="min-h-10 flex-1 rounded-full bg-[#C4271B] text-xs font-semibold text-white"
+              >
+                {t.confirmDeleteBtn}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setConfirmClearDemo(true)}
+            className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full border border-[#E3E8E5] bg-white text-sm font-semibold text-[#C4271B]"
+          >
+            <Trash2 className="h-4 w-4" aria-hidden="true" />
+            {t.clearDemoTitle}
+          </button>
+        )
+      )}
+
+      {confirmLogout ? (
+        <div className="space-y-2.5 rounded-2xl border border-[#C4271B]/25 bg-[#FEF3F2] p-4">
+          <p className="text-sm font-bold text-[#C4271B]">{t.confirmLogoutTitle}</p>
+          <p className="text-xs text-[#3E4943]">{t.confirmLogoutSub}</p>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => setConfirmLogout(false)}
+              className="min-h-10 flex-1 rounded-full border border-[#E3E8E5] bg-white text-xs font-semibold text-[#5A665F]"
+            >
+              {t.cancelBtn}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setConfirmLogout(false);
+                onLogout();
+              }}
+              className="min-h-10 flex-1 rounded-full bg-[#C4271B] text-xs font-semibold text-white"
+            >
+              {t.confirmLogoutBtn}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setConfirmLogout(true)}
+          className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[#FEF3F2] text-sm font-semibold text-[#C4271B]"
+        >
+          <LogOut className="h-4 w-4" aria-hidden="true" />
+          {t.logOut}
+        </button>
+      )}
     </div>
   );
 }

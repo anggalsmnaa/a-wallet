@@ -314,6 +314,16 @@ export function usePentyStore() {
     }));
   }, []);
 
+  const restoreTransaction = useCallback((tx: PentyTransaction) => {
+    setState((prev) => {
+      if (prev.transactions.some((item) => item.id === tx.id)) return prev;
+      return {
+        ...prev,
+        transactions: [tx, ...prev.transactions].sort((a, b) => b.createdAt - a.createdAt),
+      };
+    });
+  }, []);
+
   const addGoal = useCallback((goal: Omit<PentyGoal, 'id' | 'deposits'>) => {
     setState((prev) => {
       const copy = DEMO_COPY[prev.language] ?? DEMO_COPY.en;
@@ -357,6 +367,27 @@ export function usePentyStore() {
     }));
   }, []);
 
+  const restoreGoal = useCallback((goal: PentyGoal) => {
+    setState((prev) => {
+      if (prev.goals.some((item) => item.id === goal.id)) return prev;
+      return {
+        ...prev,
+        goals: [goal, ...prev.goals],
+      };
+    });
+  }, []);
+
+  const isDemoTransaction = (tx: PentyTransaction) => Boolean(tx.isDemo) || /^d[1-8]$/.test(tx.id);
+  const isDemoGoal = (g: PentyGoal) => Boolean(g.isDemo) || /^dg[1-3]$/.test(g.id);
+
+  const clearDemoData = useCallback(() => {
+    setState((prev) => ({
+      ...prev,
+      transactions: prev.transactions.filter((tx) => !isDemoTransaction(tx)),
+      goals: prev.goals.filter((g) => !isDemoGoal(g)),
+    }));
+  }, []);
+
   const loadDemoData = useCallback(() => {
     const today = getTodayISO();
     const month = getMonthKey(today);
@@ -376,19 +407,20 @@ export function usePentyStore() {
           : { salary: 3600, lunch: 18, coffee: 5, transport: 14, shopping: 115, bills: 165, groceries: 240, entertainment: 32, g1t: 2500, g1d1: 500, g1d2: 1000, g2t: 1800, g2s: 630, g3t: 5000, g3s: 1200 };
 
       const demoTx: PentyTransaction[] = [
-        { id: 'd1', type: 'income', amount: amt.salary, categoryId: 'income', note: copy.salary, date: `${month}-01`, time: '09:00', createdAt: Date.now() - 86400000 * 6 },
-        { id: 'd2', type: 'expense', amount: amt.lunch, categoryId: 'food', note: copy.lunch, date: today, time: '13:24', createdAt: Date.now() - 3600000 * 2 },
-        { id: 'd3', type: 'expense', amount: amt.coffee, categoryId: 'food', note: copy.coffee, date: today, time: '09:12', createdAt: Date.now() - 3600000 * 5 },
-        { id: 'd4', type: 'expense', amount: amt.transport, categoryId: 'transport', note: copy.transport, date: today, time: '08:40', createdAt: Date.now() - 3600000 * 6 },
-        { id: 'd5', type: 'expense', amount: amt.shopping, categoryId: 'shopping', note: copy.shopping, date: yISO, time: '19:05', createdAt: Date.now() - 86400000 },
-        { id: 'd6', type: 'expense', amount: amt.bills, categoryId: 'bills', note: copy.bills, date: `${month}-05`, time: '10:15', createdAt: Date.now() - 86400000 * 4 },
-        { id: 'd7', type: 'expense', amount: amt.groceries, categoryId: 'food', note: copy.groceries, date: `${month}-10`, time: '18:30', createdAt: Date.now() - 86400000 * 3 },
-        { id: 'd8', type: 'expense', amount: amt.entertainment, categoryId: 'entertainment', note: copy.entertainment, date: `${month}-12`, time: '20:10', createdAt: Date.now() - 86400000 * 2 },
+        { id: 'd1', isDemo: true, type: 'income', amount: amt.salary, categoryId: 'income', note: copy.salary, date: `${month}-01`, time: '09:00', createdAt: Date.now() - 86400000 * 6 },
+        { id: 'd2', isDemo: true, type: 'expense', amount: amt.lunch, categoryId: 'food', note: copy.lunch, date: today, time: '13:24', createdAt: Date.now() - 3600000 * 2 },
+        { id: 'd3', isDemo: true, type: 'expense', amount: amt.coffee, categoryId: 'food', note: copy.coffee, date: today, time: '09:12', createdAt: Date.now() - 3600000 * 5 },
+        { id: 'd4', isDemo: true, type: 'expense', amount: amt.transport, categoryId: 'transport', note: copy.transport, date: today, time: '08:40', createdAt: Date.now() - 3600000 * 6 },
+        { id: 'd5', isDemo: true, type: 'expense', amount: amt.shopping, categoryId: 'shopping', note: copy.shopping, date: yISO, time: '19:05', createdAt: Date.now() - 86400000 },
+        { id: 'd6', isDemo: true, type: 'expense', amount: amt.bills, categoryId: 'bills', note: copy.bills, date: `${month}-05`, time: '10:15', createdAt: Date.now() - 86400000 * 4 },
+        { id: 'd7', isDemo: true, type: 'expense', amount: amt.groceries, categoryId: 'food', note: copy.groceries, date: `${month}-10`, time: '18:30', createdAt: Date.now() - 86400000 * 3 },
+        { id: 'd8', isDemo: true, type: 'expense', amount: amt.entertainment, categoryId: 'entertainment', note: copy.entertainment, date: `${month}-12`, time: '20:10', createdAt: Date.now() - 86400000 * 2 },
       ];
 
       const demoGoals: PentyGoal[] = [
         {
           id: 'dg1',
+          isDemo: true,
           name: copy.goalHoliday,
           targetAmount: amt.g1t,
           savedAmount: amt.g1d1 + amt.g1d2,
@@ -402,6 +434,7 @@ export function usePentyStore() {
         },
         {
           id: 'dg2',
+          isDemo: true,
           name: copy.goalLaptop,
           targetAmount: amt.g2t,
           savedAmount: amt.g2s,
@@ -412,6 +445,7 @@ export function usePentyStore() {
         },
         {
           id: 'dg3',
+          isDemo: true,
           name: copy.goalEmergency,
           targetAmount: amt.g3t,
           savedAmount: amt.g3s,
@@ -421,15 +455,23 @@ export function usePentyStore() {
         },
       ];
 
+      // Merge demo items cleanly WITHOUT overwriting existing user transactions, goals, or custom budget
+      const userTx = prev.transactions.filter((tx) => !isDemoTransaction(tx));
+      const userGoals = prev.goals.filter((g) => !isDemoGoal(g));
+
       return {
         ...prev,
-        monthlyBudget: getDefaultMonthlyBudget(prev.currency),
-        categories: buildCategoriesForCurrency(prev.currency),
-        transactions: demoTx,
-        goals: demoGoals,
+        monthlyBudget: prev.monthlyBudget > 0 ? prev.monthlyBudget : getDefaultMonthlyBudget(prev.currency),
+        transactions: [...userTx, ...demoTx].sort((a, b) => b.createdAt - a.createdAt),
+        goals: [...userGoals, ...demoGoals],
       };
     });
   }, []);
+
+  const hasDemoData = useMemo(
+    () => state.transactions.some(isDemoTransaction) || state.goals.some(isDemoGoal),
+    [state.transactions, state.goals]
+  );
 
   const totals = useMemo(() => {
     let totalIncome = 0;
@@ -448,6 +490,7 @@ export function usePentyStore() {
   return {
     state,
     totals,
+    hasDemoData,
     setLanguage,
     setCurrency,
     completeOnboarding,
@@ -458,9 +501,12 @@ export function usePentyStore() {
     setCategoryBudget,
     addTransaction,
     deleteTransaction,
+    restoreTransaction,
     addGoal,
     depositToGoal,
     deleteGoal,
+    restoreGoal,
     loadDemoData,
+    clearDemoData,
   };
 }

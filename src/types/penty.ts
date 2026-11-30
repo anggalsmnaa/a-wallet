@@ -44,6 +44,7 @@ export interface PentyTransaction {
   date: string; // YYYY-MM-DD
   time: string; // HH:mm
   repeatMonthly?: boolean;
+  isDemo?: boolean;
   createdAt: number;
 }
 
@@ -62,6 +63,7 @@ export interface PentyGoal {
   deadline?: string; // e.g. "Dec 2026"
   color: string;
   icon: 'plane' | 'laptop' | 'shield' | 'gift';
+  isDemo?: boolean;
   deposits: GoalDeposit[];
 }
 

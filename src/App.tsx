@@ -28,6 +28,7 @@ export function App() {
   const {
     state,
     totals,
+    hasDemoData,
     setLanguage,
     setCurrency,
     completeOnboarding,
@@ -37,10 +38,13 @@ export function App() {
     setMonthlyBudget,
     addTransaction,
     deleteTransaction,
+    restoreTransaction,
     addGoal,
     depositToGoal,
     deleteGoal,
+    restoreGoal,
     loadDemoData,
+    clearDemoData,
   } = usePentyStore();
 
   const t = useT(state.language);
@@ -81,13 +85,16 @@ export function App() {
             balance={totals.balance}
             monthlyBudget={state.monthlyBudget}
             hideBalances={state.hideBalances}
+            hasDemoData={hasDemoData}
             categories={state.categories}
             transactions={state.transactions}
+            goals={state.goals}
             onToggleHide={toggleHideBalances}
             onOpenAdd={() => setAddOpen(true)}
             onGoTab={setTab}
             onSetBudget={setMonthlyBudget}
             onLoadDemo={loadDemoData}
+            onClearDemo={clearDemoData}
           />
         )}
 
@@ -99,6 +106,7 @@ export function App() {
             categories={state.categories}
             transactions={state.transactions}
             onDeleteTransaction={deleteTransaction}
+            onRestoreTransaction={restoreTransaction}
           />
         )}
 
@@ -111,6 +119,7 @@ export function App() {
             onAddGoal={addGoal}
             onDeposit={depositToGoal}
             onDeleteGoal={deleteGoal}
+            onRestoreGoal={restoreGoal}
           />
         )}
 
@@ -131,9 +140,11 @@ export function App() {
             user={state.user}
             transactionCount={state.transactions.length}
             goalCount={state.goals.length}
+            hasDemoData={hasDemoData}
             onUpdateUser={updateUser}
             onChangeLanguage={(lang) => setLanguage(lang, state.transactions.length === 0)}
             onChangeCurrency={setCurrency}
+            onClearDemo={clearDemoData}
             onLogout={logout}
           />
         )}

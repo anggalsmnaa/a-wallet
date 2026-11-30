@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { Search, SlidersHorizontal, Trash2, X } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { RotateCcw, Search, SlidersHorizontal, Trash2, X } from 'lucide-react';
 import type {
   AppCurrency,
   AppLanguage,
@@ -22,6 +22,7 @@ interface HistoryScreenProps {
   categories: PentyCategory[];
   transactions: PentyTransaction[];
   onDeleteTransaction: (id: string) => void;
+  onRestoreTransaction: (tx: PentyTransaction) => void;
 }
 
 export function HistoryScreen({
@@ -31,11 +32,20 @@ export function HistoryScreen({
   categories,
   transactions,
   onDeleteTransaction,
+  onRestoreTransaction,
 }: HistoryScreenProps) {
   const t = useT(language);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<'all' | 'expense' | 'income'>('all');
   const [selectedTx, setSelectedTx] = useState<PentyTransaction | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [undoTx, setUndoTx] = useState<PentyTransaction | null>(null);
+
+  useEffect(() => {
+    if (!undoTx) return;
+    const timer = setTimeout(() => setUndoTx(null), 5000);
+    return () => clearTimeout(timer);
+  }, [undoTx]);
 
   const catMap = useMemo(() => Object.fromEntries(categories.map((c) => [c.id, c])), [categories]);
   const currentMonth = getMonthKey(getTodayISO());
@@ -208,7 +218,10 @@ export function HistoryScreen({
                     <button
                       key={tx.id}
                       type="button"
-                      onClick={() => setSelectedTx(tx)}
+                      onClick={() => {
+                        setConfirmDelete(false);
+                        setSelectedTx(tx);
+                      }}
                       className="flex w-full items-center justify-between gap-3 rounded-2xl border border-[#E3E8E5] bg-white p-3.5 text-left hover:border-[#047857]/40"
                     >
                       <div className="flex min-w-0 items-center gap-3">
@@ -287,19 +300,64 @@ export function HistoryScreen({
             </div>
 
             <div className="mt-5 space-y-2.5">
-              <button
-                type="button"
-                onClick={() => {
-                  onDeleteTransaction(selectedTx.id);
-                  setSelectedTx(null);
-                }}
-                className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[#FEF3F2] text-sm font-semibold text-[#C4271B]"
-              >
-                <Trash2 className="h-4 w-4" aria-hidden="true" />
-                {t.deleteTx}
-              </button>
+              {confirmDelete ? (
+                <div className="space-y-2.5 rounded-2xl border border-[#C4271B]/25 bg-[#FEF3F2] p-3.5">
+                  <p className="text-center text-xs font-semibold text-[#C4271B]">
+                    {t.confirmDeleteTx}
+                  </p>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDelete(false)}
+                      className="min-h-11 flex-1 rounded-full border border-[#E3E8E5] bg-white text-xs font-semibold text-[#5A665F]"
+                    >
+                      {t.cancelBtn}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const deleted = selectedTx;
+                        onDeleteTransaction(deleted.id);
+                        setConfirmDelete(false);
+                        setSelectedTx(null);
+                        setUndoTx(deleted);
+                      }}
+                      className="min-h-11 flex-1 rounded-full bg-[#C4271B] text-xs font-semibold text-white"
+                    >
+                      {t.confirmDeleteBtn}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setConfirmDelete(true)}
+                  className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[#FEF3F2] text-sm font-semibold text-[#C4271B]"
+                >
+                  <Trash2 className="h-4 w-4" aria-hidden="true" />
+                  {t.deleteTx}
+                </button>
+              )}
             </div>
           </div>
+        </div>
+      )}
+
+      {/* 5-second Undo Toast */}
+      {undoTx && (
+        <div className="fixed bottom-20 left-4 right-4 z-40 mx-auto flex max-w-lg items-center justify-between rounded-2xl bg-[#1C1B1B] px-4 py-3 text-white shadow-lg">
+          <span className="text-xs font-medium">{t.txDeletedToast}</span>
+          <button
+            type="button"
+            onClick={() => {
+              onRestoreTransaction(undoTx);
+              setUndoTx(null);
+            }}
+            className="inline-flex items-center gap-1 rounded-full bg-[#047857] px-3 py-1 text-xs font-semibold text-white"
+          >
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+            {t.undoBtn}
+          </button>
         </div>
       )}
     </div>

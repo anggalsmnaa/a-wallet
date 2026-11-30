@@ -37,10 +37,13 @@ export function App() {
     toggleHideBalances,
     setMonthlyBudget,
     addTransaction,
+    updateTransaction,
     deleteTransaction,
     restoreTransaction,
     addGoal,
+    updateGoal,
     depositToGoal,
+    withdrawFromGoal,
     deleteGoal,
     restoreGoal,
     loadDemoData,
@@ -105,6 +108,7 @@ export function App() {
             hideBalances={state.hideBalances}
             categories={state.categories}
             transactions={state.transactions}
+            onUpdateTransaction={updateTransaction}
             onDeleteTransaction={deleteTransaction}
             onRestoreTransaction={restoreTransaction}
           />
@@ -117,7 +121,9 @@ export function App() {
             hideBalances={state.hideBalances}
             goals={state.goals}
             onAddGoal={addGoal}
+            onUpdateGoal={updateGoal}
             onDeposit={depositToGoal}
+            onWithdraw={withdrawFromGoal}
             onDeleteGoal={deleteGoal}
             onRestoreGoal={restoreGoal}
           />
@@ -138,12 +144,14 @@ export function App() {
             language={state.language}
             currency={state.currency}
             user={state.user}
+            monthlyBudget={state.monthlyBudget}
             transactionCount={state.transactions.length}
             goalCount={state.goals.length}
             hasDemoData={hasDemoData}
             onUpdateUser={updateUser}
             onChangeLanguage={(lang) => setLanguage(lang, state.transactions.length === 0)}
             onChangeCurrency={setCurrency}
+            onSetBudget={setMonthlyBudget}
             onClearDemo={clearDemoData}
             onLogout={logout}
           />

@@ -314,6 +314,16 @@ export function usePentyStore() {
     }));
   }, []);
 
+  const updateTransaction = useCallback(
+    (id: string, patch: Partial<Omit<PentyTransaction, 'id' | 'createdAt'>>) => {
+      setState((prev) => ({
+        ...prev,
+        transactions: prev.transactions.map((t) => (t.id === id ? { ...t, ...patch } : t)),
+      }));
+    },
+    []
+  );
+
   const restoreTransaction = useCallback((tx: PentyTransaction) => {
     setState((prev) => {
       if (prev.transactions.some((item) => item.id === tx.id)) return prev;
@@ -359,6 +369,36 @@ export function usePentyStore() {
       }),
     }));
   }, []);
+
+  const withdrawFromGoal = useCallback((goalId: string, amount: number, note: string) => {
+    const today = getTodayISO();
+    setState((prev) => ({
+      ...prev,
+      goals: prev.goals.map((g) => {
+        if (g.id !== goalId) return g;
+        const actual = Math.min(g.savedAmount, Math.max(0, amount));
+        if (actual <= 0) return g;
+        return {
+          ...g,
+          savedAmount: g.savedAmount - actual,
+          deposits: [
+            { id: `w-${Date.now()}`, amount: -actual, note: note.trim() || 'Withdrawal', date: today },
+            ...g.deposits,
+          ],
+        };
+      }),
+    }));
+  }, []);
+
+  const updateGoal = useCallback(
+    (goalId: string, patch: Partial<Omit<PentyGoal, 'id' | 'deposits'>>) => {
+      setState((prev) => ({
+        ...prev,
+        goals: prev.goals.map((g) => (g.id === goalId ? { ...g, ...patch } : g)),
+      }));
+    },
+    []
+  );
 
   const deleteGoal = useCallback((goalId: string) => {
     setState((prev) => ({
@@ -500,10 +540,13 @@ export function usePentyStore() {
     setMonthlyBudget,
     setCategoryBudget,
     addTransaction,
+    updateTransaction,
     deleteTransaction,
     restoreTransaction,
     addGoal,
+    updateGoal,
     depositToGoal,
+    withdrawFromGoal,
     deleteGoal,
     restoreGoal,
     loadDemoData,

@@ -7,24 +7,32 @@ import {
   Globe,
   LogOut,
   Shield,
+  SlidersHorizontal,
   Trash2,
   User as UserIcon,
   Users,
   Wallet,
 } from 'lucide-react';
 import type { AppCurrency, AppLanguage, PentyUser } from '../types/penty';
-import { LANGUAGE_OPTIONS, useT } from '../i18n/translations';
+import {
+  formatMoney,
+  getNumberLocale,
+  LANGUAGE_OPTIONS,
+  useT,
+} from '../i18n/translations';
 
 interface ProfileScreenProps {
   language: AppLanguage;
   currency: AppCurrency;
   user: PentyUser | null;
+  monthlyBudget: number;
   transactionCount: number;
   goalCount: number;
   hasDemoData: boolean;
   onUpdateUser: (patch: Partial<PentyUser>) => void;
   onChangeLanguage: (lang: AppLanguage) => void;
   onChangeCurrency: (curr: AppCurrency) => void;
+  onSetBudget: (amount: number) => void;
   onClearDemo: () => void;
   onLogout: () => void;
 }
@@ -35,24 +43,68 @@ export function ProfileScreen({
   language,
   currency,
   user,
+  monthlyBudget,
   transactionCount,
   goalCount,
   hasDemoData,
   onUpdateUser,
   onChangeLanguage,
   onChangeCurrency,
+  onSetBudget,
   onClearDemo,
   onLogout,
 }: ProfileScreenProps) {
   const t = useT(language);
+  const numLocale = getNumberLocale(currency, language);
+
   const [editing, setEditing] = useState(false);
   const [nameDraft, setNameDraft] = useState(user?.fullName ?? '');
   const [usernameDraft, setUsernameDraft] = useState(user?.username ?? '');
+
+  // Change 6-digit PIN state
+  const [pinEditorOpen, setPinEditorOpen] = useState(false);
+  const [newPin, setNewPin] = useState('');
+  const [confirmNewPin, setConfirmNewPin] = useState('');
+  const [pinError, setPinError] = useState('');
+  const [pinSavedMsg, setPinSavedMsg] = useState(false);
+
+  // Monthly budget editor state
+  const [budgetEditorOpen, setBudgetEditorOpen] = useState(false);
+  const [budgetDraft, setBudgetDraft] = useState(String(monthlyBudget));
+
   const [langPickerOpen, setLangPickerOpen] = useState(false);
   const [currPickerOpen, setCurrPickerOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [confirmClearDemo, setConfirmClearDemo] = useState(false);
   const [confirmLogout, setConfirmLogout] = useState(false);
+
+  const handleSavePin = (e: React.FormEvent) => {
+    e.preventDefault();
+    setPinError('');
+    if (!/^\d{6}$/.test(newPin)) {
+      setPinError(t.errPin6Digits);
+      return;
+    }
+    if (newPin !== confirmNewPin) {
+      setPinError(t.errPinMismatch);
+      return;
+    }
+    onUpdateUser({ pin: newPin });
+    setNewPin('');
+    setConfirmNewPin('');
+    setPinEditorOpen(false);
+    setPinSavedMsg(true);
+    setTimeout(() => setPinSavedMsg(false), 3000);
+  };
+
+  const handleSaveBudget = (e: React.FormEvent) => {
+    e.preventDefault();
+    const val = Number(budgetDraft.replace(/\D/g, ''));
+    if (val > 0) {
+      onSetBudget(val);
+    }
+    setBudgetEditorOpen(false);
+  };
 
   const initials = (user?.fullName || user?.username || 'TY')
     .split(' ')
@@ -185,15 +237,71 @@ export function ProfileScreen({
             <ChevronRight className="h-4 w-4 text-[#666666]" aria-hidden="true" />
           </button>
 
-          <div className="flex min-h-13 items-center justify-between px-4">
+          <button
+            type="button"
+            onClick={() => {
+              setPinError('');
+              setNewPin('');
+              setConfirmNewPin('');
+              setPinEditorOpen((o) => !o);
+            }}
+            className="flex min-h-13 w-full items-center justify-between px-4 text-left"
+          >
             <span className="flex items-center gap-3 text-sm font-medium text-[#111111]">
               <Shield className="h-4 w-4 text-[#111111]" aria-hidden="true" />
               {t.security}
             </span>
-            <span className="text-xs font-medium text-[#666666]">
-              PIN{user?.biometricsEnabled ? ' · Face ID' : ''}
+            <span className="flex items-center gap-1 text-xs font-medium text-[#666666]">
+              {pinSavedMsg ? t.pinUpdatedToast : `PIN (${user?.pin?.length || 6})`}
+              <ChevronRight className="h-4 w-4" aria-hidden="true" />
             </span>
-          </div>
+          </button>
+
+          {pinEditorOpen && (
+            <form onSubmit={handleSavePin} className="space-y-3 bg-[#F7F7F5] px-4 py-3.5">
+              <p className="text-xs font-bold text-[#111111]">{t.changePinTitle}</p>
+              <input
+                type="password"
+                inputMode="numeric"
+                maxLength={6}
+                required
+                value={newPin}
+                onChange={(e) => setNewPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                placeholder={t.newPinLabel}
+                className="min-h-11 w-full rounded-xl border border-[#E5E5E0] bg-white px-3 text-sm outline-none focus-visible:border-[#111111]"
+              />
+              <input
+                type="password"
+                inputMode="numeric"
+                maxLength={6}
+                required
+                value={confirmNewPin}
+                onChange={(e) => setConfirmNewPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                placeholder={t.confirmNewPinLabel}
+                className="min-h-11 w-full rounded-xl border border-[#E5E5E0] bg-white px-3 text-sm outline-none focus-visible:border-[#111111]"
+              />
+              {pinError && (
+                <p role="alert" className="text-xs font-semibold text-[#C4271B]">
+                  {pinError}
+                </p>
+              )}
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPinEditorOpen(false)}
+                  className="min-h-10 flex-1 rounded-full border border-[#E5E5E0] bg-white text-xs font-semibold text-[#666666]"
+                >
+                  {t.cancelBtn}
+                </button>
+                <button
+                  type="submit"
+                  className="min-h-10 flex-1 rounded-full bg-[#111111] text-xs font-semibold text-white"
+                >
+                  {t.saveBtn}
+                </button>
+              </div>
+            </form>
+          )}
 
           {user?.familyCode && (
             <button
@@ -232,6 +340,53 @@ export function ProfileScreen({
               className="h-5 w-5 accent-[#111111]"
             />
           </label>
+
+          <button
+            type="button"
+            onClick={() => {
+              setBudgetDraft(String(monthlyBudget));
+              setBudgetEditorOpen((o) => !o);
+            }}
+            className="flex min-h-13 w-full items-center justify-between px-4 text-left"
+          >
+            <span className="flex items-center gap-3 text-sm font-medium text-[#111111]">
+              <SlidersHorizontal className="h-4 w-4 text-[#111111]" aria-hidden="true" />
+              {t.monthlyBudgetPref}
+            </span>
+            <span className="flex items-center gap-1 text-xs font-medium text-[#666666]">
+              {formatMoney(monthlyBudget, currency, false, language)}
+              <ChevronRight className="h-4 w-4" aria-hidden="true" />
+            </span>
+          </button>
+
+          {budgetEditorOpen && (
+            <form onSubmit={handleSaveBudget} className="space-y-3 bg-[#F7F7F5] px-4 py-3.5">
+              <input
+                type="text"
+                inputMode="numeric"
+                required
+                value={budgetDraft ? new Intl.NumberFormat(numLocale).format(Number(budgetDraft)) : ''}
+                onChange={(e) => setBudgetDraft(e.target.value.replace(/\D/g, ''))}
+                placeholder={t.monthlyBudgetLabel}
+                className="min-h-11 w-full rounded-xl border border-[#E5E5E0] bg-white px-3 font-bold outline-none focus-visible:border-[#111111]"
+              />
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setBudgetEditorOpen(false)}
+                  className="min-h-10 flex-1 rounded-full border border-[#E5E5E0] bg-white text-xs font-semibold text-[#666666]"
+                >
+                  {t.cancelBtn}
+                </button>
+                <button
+                  type="submit"
+                  className="min-h-10 flex-1 rounded-full bg-[#111111] text-xs font-semibold text-white"
+                >
+                  {t.saveBudgetBtn}
+                </button>
+              </div>
+            </form>
+          )}
 
           <button
             type="button"

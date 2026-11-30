@@ -8,7 +8,7 @@ interface WalletModalProps {
   onSave: (wallet: { name: string; type: WalletType; initialBalance: number; color: string }) => void;
 }
 
-const WALLET_COLORS = ['#047857', '#065F46', '#3D4A52', '#5C72AB', '#CC6F2C'];
+const WALLET_COLORS = ['#111111', '#222222', '#3D4A52', '#5C72AB', '#CC6F2C'];
 
 export function WalletModal({ open, onClose, onSave }: WalletModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -63,9 +63,9 @@ export function WalletModal({ open, onClose, onSave }: WalletModalProps) {
     <dialog
       ref={dialogRef}
       aria-labelledby="wallet-modal-title"
-      className="m-auto w-[min(100%-1.5rem,24rem)] rounded-3xl border border-[#E3E8E5] bg-white p-0 text-[#1C1B1B]"
+      className="m-auto w-[min(100%-1.5rem,24rem)] rounded-3xl border border-[#E5E5E0] bg-white p-0 text-[#111111]"
     >
-      <div className="flex items-center justify-between border-b border-[#E3E8E5] px-5 py-4">
+      <div className="flex items-center justify-between border-b border-[#E5E5E0] px-5 py-4">
         <h1 id="wallet-modal-title" className="text-lg font-bold">
           Tambah Dompet
         </h1>
@@ -73,7 +73,7 @@ export function WalletModal({ open, onClose, onSave }: WalletModalProps) {
           type="button"
           onClick={() => dialogRef.current?.close()}
           aria-label="Tutup dialog"
-          className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-[#F5F7F6]"
+          className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-[#F7F7F5]"
         >
           <X className="h-5 w-5" aria-hidden="true" />
         </button>
@@ -81,7 +81,7 @@ export function WalletModal({ open, onClose, onSave }: WalletModalProps) {
 
       <form onSubmit={handleSubmit} className="space-y-4 p-5" noValidate>
         <div>
-          <label htmlFor="w-name" className="mb-1.5 block text-xs font-semibold text-[#5A665F]">
+          <label htmlFor="w-name" className="mb-1.5 block text-xs font-semibold text-[#666666]">
             Nama Dompet
           </label>
           <input
@@ -96,12 +96,12 @@ export function WalletModal({ open, onClose, onSave }: WalletModalProps) {
               if (error) setError('');
             }}
             placeholder="Misal: BCA, GoPay, Tabungan"
-            className="min-h-12 w-full rounded-xl border border-[#E3E8E5] bg-[#F5F7F6] px-3 outline-none focus-visible:border-[#047857] focus-visible:bg-white"
+            className="min-h-12 w-full rounded-xl border border-[#E5E5E0] bg-[#F7F7F5] px-3 outline-none focus-visible:border-[#111111] focus-visible:bg-white"
           />
         </div>
 
         <div>
-          <label htmlFor="w-type" className="mb-1.5 block text-xs font-semibold text-[#5A665F]">
+          <label htmlFor="w-type" className="mb-1.5 block text-xs font-semibold text-[#666666]">
             Tipe
           </label>
           <select
@@ -109,7 +109,7 @@ export function WalletModal({ open, onClose, onSave }: WalletModalProps) {
             name="type"
             value={type}
             onChange={(e) => setType(e.target.value as WalletType)}
-            className="min-h-12 w-full rounded-xl border border-[#E3E8E5] bg-[#F5F7F6] px-3 outline-none focus-visible:border-[#047857]"
+            className="min-h-12 w-full rounded-xl border border-[#E5E5E0] bg-[#F7F7F5] px-3 outline-none focus-visible:border-[#111111]"
           >
             <option value="bank">Rekening Bank</option>
             <option value="ewallet">E-Wallet / QRIS</option>
@@ -119,7 +119,7 @@ export function WalletModal({ open, onClose, onSave }: WalletModalProps) {
         </div>
 
         <div>
-          <label htmlFor="w-balance" className="mb-1.5 block text-xs font-semibold text-[#5A665F]">
+          <label htmlFor="w-balance" className="mb-1.5 block text-xs font-semibold text-[#666666]">
             Saldo Awal (Rp)
           </label>
           <input
@@ -130,12 +130,12 @@ export function WalletModal({ open, onClose, onSave }: WalletModalProps) {
             value={rawBalance ? new Intl.NumberFormat('id-ID').format(Number(rawBalance)) : ''}
             onChange={(e) => setRawBalance(e.target.value.replace(/\D/g, ''))}
             placeholder="0"
-            className="min-h-12 w-full rounded-xl border border-[#E3E8E5] bg-[#F5F7F6] px-3 font-semibold outline-none focus-visible:border-[#047857] focus-visible:bg-white"
+            className="min-h-12 w-full rounded-xl border border-[#E5E5E0] bg-[#F7F7F5] px-3 font-semibold outline-none focus-visible:border-[#111111] focus-visible:bg-white"
           />
         </div>
 
         <div>
-          <span className="mb-2 block text-xs font-semibold text-[#5A665F]">
+          <span className="mb-2 block text-xs font-semibold text-[#666666]">
             Warna Penanda
           </span>
           <div className="flex gap-2.5">
@@ -145,7 +145,7 @@ export function WalletModal({ open, onClose, onSave }: WalletModalProps) {
                 type="button"
                 aria-label={`Pilih warna ${c}`}
                 onClick={() => setColor(c)}
-                className={`h-9 w-9 rounded-full transition-transform ${color === c ? 'scale-110 ring-2 ring-[#047857] ring-offset-2' : ''}`}
+                className={`h-9 w-9 rounded-full transition-transform ${color === c ? 'scale-110 ring-2 ring-[#111111] ring-offset-2' : ''}`}
                 style={{ backgroundColor: c }}
               />
             ))}
@@ -160,7 +160,7 @@ export function WalletModal({ open, onClose, onSave }: WalletModalProps) {
 
         <button
           type="submit"
-          className="min-h-12 w-full rounded-full bg-[#047857] px-4 font-semibold text-white hover:bg-[#065F46]"
+          className="min-h-12 w-full rounded-full bg-[#111111] px-4 font-semibold text-white hover:bg-[#222222]"
         >
           Simpan Dompet
         </button>

@@ -19,22 +19,22 @@ const STORAGE_KEY = 'a-wallet:data:v1';
 const PROFILE_KEY = 'a-wallet:profile:v1';
 
 const DEFAULT_WALLETS: Wallet[] = [
-  { id: 'w-cash', name: 'Tunai', type: 'cash', initialBalance: 0, color: '#047857' },
-  { id: 'w-bank', name: 'Bank Utama', type: 'bank', initialBalance: 0, color: '#065F46' },
+  { id: 'w-cash', name: 'Tunai', type: 'cash', initialBalance: 0, color: '#111111' },
+  { id: 'w-bank', name: 'Bank Utama', type: 'bank', initialBalance: 0, color: '#222222' },
   { id: 'w-ewallet', name: 'E-Wallet / QRIS', type: 'ewallet', initialBalance: 0, color: '#3D4A52' },
 ];
 
 const DEFAULT_CATEGORIES: Category[] = [
   { id: 'c-food', name: 'Makan & Minum', type: 'expense', icon: 'utensils', color: '#CC6F2C', monthlyBudget: 1500000 },
   { id: 'c-transport', name: 'Transportasi', type: 'expense', icon: 'car', color: '#5C72AB', monthlyBudget: 500000 },
-  { id: 'c-shop', name: 'Belanja', type: 'expense', icon: 'shopping-bag', color: '#6B7342', monthlyBudget: 750000 },
+  { id: 'c-shop', name: 'Belanja', type: 'expense', icon: 'shopping-bag', color: '#EAB308', monthlyBudget: 750000 },
   { id: 'c-bills', name: 'Tagihan', type: 'expense', icon: 'zap', color: '#3D4A52', monthlyBudget: 1000000 },
   { id: 'c-fun', name: 'Hiburan', type: 'expense', icon: 'film', color: '#8A5A83', monthlyBudget: 400000 },
-  { id: 'c-health', name: 'Kesehatan', type: 'expense', icon: 'heart-pulse', color: '#DEB223' },
-  { id: 'c-other-exp', name: 'Lainnya', type: 'expense', icon: 'package', color: '#5A665F' },
-  { id: 'c-salary', name: 'Gaji', type: 'income', icon: 'briefcase', color: '#047857' },
-  { id: 'c-bonus', name: 'Bonus / Freelance', type: 'income', icon: 'trending-up', color: '#065F46' },
-  { id: 'c-other-inc', name: 'Lainnya', type: 'income', icon: 'coins', color: '#6B7342' },
+  { id: 'c-health', name: 'Kesehatan', type: 'expense', icon: 'heart-pulse', color: '#FACC15' },
+  { id: 'c-other-exp', name: 'Lainnya', type: 'expense', icon: 'package', color: '#666666' },
+  { id: 'c-salary', name: 'Gaji', type: 'income', icon: 'briefcase', color: '#111111' },
+  { id: 'c-bonus', name: 'Bonus / Freelance', type: 'income', icon: 'trending-up', color: '#222222' },
+  { id: 'c-other-inc', name: 'Lainnya', type: 'income', icon: 'coins', color: '#EAB308' },
 ];
 
 const DEFAULT_DATA: WalletData = {
@@ -58,7 +58,7 @@ function loadInitialData(): { data: WalletData; error: string | null } {
             return {
               ...c,
               icon: c.icon ?? fallback?.icon ?? 'package',
-              color: fallback?.color ?? c.color ?? '#047857',
+              color: fallback?.color ?? c.color ?? '#111111',
             };
           })
         : DEFAULT_CATEGORIES;
@@ -706,8 +706,8 @@ export function useWalletStore() {
     ];
     setData({
       wallets: [
-        { id: 'w-cash', name: 'Tunai', type: 'cash', initialBalance: 350000, color: '#047857' },
-        { id: 'w-bank', name: 'Bank Utama', type: 'bank', initialBalance: 2500000, color: '#065F46' },
+        { id: 'w-cash', name: 'Tunai', type: 'cash', initialBalance: 350000, color: '#111111' },
+        { id: 'w-bank', name: 'Bank Utama', type: 'bank', initialBalance: 2500000, color: '#222222' },
         { id: 'w-ewallet', name: 'E-Wallet / QRIS', type: 'ewallet', initialBalance: 200000, color: '#3D4A52' },
       ],
       categories: DEFAULT_CATEGORIES,

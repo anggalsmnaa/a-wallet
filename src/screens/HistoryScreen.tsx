@@ -91,14 +91,14 @@ export function HistoryScreen({
     <div className="space-y-4 pb-4">
       <header className="flex items-center justify-between pt-2">
         <div>
-          <h1 className="text-2xl font-bold text-[#1C1B1B]">{t.historyTitle}</h1>
-          <p className="text-xs text-[#5A665F]">{t.historySub}</p>
+          <h1 className="text-2xl font-bold text-[#111111]">{t.historyTitle}</h1>
+          <p className="text-xs text-[#666666]">{t.historySub}</p>
         </div>
         <button
           type="button"
           onClick={() => setFilter((f) => (f === 'all' ? 'expense' : f === 'expense' ? 'income' : 'all'))}
           aria-label="Filter"
-          className="flex h-10 w-10 items-center justify-center rounded-full border border-[#E3E8E5] bg-[#F5F7F6] text-[#1C1B1B]"
+          className="flex h-10 w-10 items-center justify-center rounded-full border border-[#E5E5E0] bg-[#F7F7F5] text-[#111111]"
         >
           <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
         </button>
@@ -108,7 +108,7 @@ export function HistoryScreen({
       <search>
         <form onSubmit={(e) => e.preventDefault()} className="relative">
           <Search
-            className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5A665F]"
+            className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#666666]"
             aria-hidden="true"
           />
           <input
@@ -117,8 +117,8 @@ export function HistoryScreen({
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t.searchPlaceholder}
             aria-label={t.searchPlaceholder}
-            className={`min-h-12 w-full rounded-2xl border bg-[#F5F7F6] pl-10 pr-10 outline-none ${
-              query ? 'border-[#047857] bg-white' : 'border-[#E3E8E5] focus-visible:border-[#047857] focus-visible:bg-white'
+            className={`min-h-12 w-full rounded-2xl border bg-[#F7F7F5] pl-10 pr-10 outline-none ${
+              query ? 'border-[#111111] bg-white' : 'border-[#E5E5E0] focus-visible:border-[#111111] focus-visible:bg-white'
             }`}
           />
           {query && (
@@ -126,7 +126,7 @@ export function HistoryScreen({
               type="button"
               onClick={() => setQuery('')}
               aria-label="Clear search"
-              className="absolute right-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full hover:bg-[#F5F7F6]"
+              className="absolute right-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full hover:bg-[#F7F7F5]"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -149,8 +149,8 @@ export function HistoryScreen({
             onClick={() => setFilter(item.id)}
             className={`min-h-10 rounded-full px-4 text-xs font-semibold transition-colors ${
               filter === item.id
-                ? 'bg-[#047857] text-white'
-                : 'border border-[#E3E8E5] bg-[#F5F7F6] text-[#3E4943]'
+                ? 'bg-[#111111] text-white'
+                : 'border border-[#E5E5E0] bg-[#F7F7F5] text-[#404040]'
             }`}
           >
             {item.label}
@@ -160,26 +160,26 @@ export function HistoryScreen({
 
       {/* Summary Cards OR Search Result Summary */}
       {query ? (
-        <div className="flex items-center justify-between rounded-2xl bg-[#F5F7F6] px-4 py-3 text-xs">
-          <span className="font-semibold text-[#5A665F]">
+        <div className="flex items-center justify-between rounded-2xl bg-[#F7F7F5] px-4 py-3 text-xs">
+          <span className="font-semibold text-[#666666]">
             {filtered.length} {t.resultsWord}
           </span>
-          <span className="font-bold tabular-nums text-[#1C1B1B]">
+          <span className="font-bold tabular-nums text-[#111111]">
             {t.totalWord} {searchNet >= 0 ? '+' : ''}
             {formatMoney(searchNet, currency, hideBalances, language)}
           </span>
         </div>
       ) : (
         <div className="grid grid-cols-2 gap-3">
-          <div className="rounded-2xl border border-[#E3E8E5] bg-[#F5F7F6] p-3.5">
-            <p className="text-xs text-[#5A665F]">{t.moneyIn}</p>
-            <p className="mt-1 text-base font-bold tabular-nums text-[#047857]">
+          <div className="rounded-2xl border border-[#E5E5E0] bg-[#F7F7F5] p-3.5">
+            <p className="text-xs text-[#666666]">{t.moneyIn}</p>
+            <p className="mt-1 text-base font-bold tabular-nums text-[#111111]">
               +{formatShortMoney(monthTotals.moneyIn, currency, hideBalances, language)}
             </p>
           </div>
-          <div className="rounded-2xl border border-[#E3E8E5] bg-[#F5F7F6] p-3.5">
-            <p className="text-xs text-[#5A665F]">{t.moneyOut}</p>
-            <p className="mt-1 text-base font-bold tabular-nums text-[#1C1B1B]">
+          <div className="rounded-2xl border border-[#E5E5E0] bg-[#F7F7F5] p-3.5">
+            <p className="text-xs text-[#666666]">{t.moneyOut}</p>
+            <p className="mt-1 text-base font-bold tabular-nums text-[#111111]">
               -{formatShortMoney(monthTotals.moneyOut, currency, hideBalances, language)}
             </p>
           </div>
@@ -188,21 +188,21 @@ export function HistoryScreen({
 
       {/* Grouped Transactions */}
       {grouped.length === 0 ? (
-        <div className="rounded-2xl border border-[#E3E8E5] bg-[#F5F7F6] p-8 text-center">
-          <p className="text-sm font-bold text-[#1C1B1B]">{t.noMatchingTx}</p>
-          <p className="mt-1 text-xs text-[#5A665F]">{t.noMatchingTxSub}</p>
+        <div className="rounded-2xl border border-[#E5E5E0] bg-[#F7F7F5] p-8 text-center">
+          <p className="text-sm font-bold text-[#111111]">{t.noMatchingTx}</p>
+          <p className="mt-1 text-xs text-[#666666]">{t.noMatchingTxSub}</p>
         </div>
       ) : (
         <div className="space-y-5">
           {grouped.map(([date, group]) => (
             <div key={date} className="space-y-2">
               <div className="flex items-center justify-between px-1">
-                <h2 className="text-xs font-bold uppercase tracking-wider text-[#5A665F]">
+                <h2 className="text-xs font-bold uppercase tracking-wider text-[#666666]">
                   {formatDateLabel(date, language)}
                 </h2>
                 <span
                   className={`text-xs font-bold tabular-nums ${
-                    group.net >= 0 ? 'text-[#047857]' : 'text-[#5A665F]'
+                    group.net >= 0 ? 'text-[#111111]' : 'text-[#666666]'
                   }`}
                 >
                   {group.net >= 0 ? '+' : ''}
@@ -222,27 +222,27 @@ export function HistoryScreen({
                         setConfirmDelete(false);
                         setSelectedTx(tx);
                       }}
-                      className="flex w-full items-center justify-between gap-3 rounded-2xl border border-[#E3E8E5] bg-white p-3.5 text-left hover:border-[#047857]/40"
+                      className="flex w-full items-center justify-between gap-3 rounded-2xl border border-[#E5E5E0] bg-white p-3.5 text-left hover:border-[#111111]/40"
                     >
                       <div className="flex min-w-0 items-center gap-3">
                         <span
                           className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-white"
-                          style={{ backgroundColor: cat?.color ?? '#047857' }}
+                          style={{ backgroundColor: cat?.color ?? '#111111' }}
                         >
                           <CategoryIcon name={cat?.icon} className="h-5 w-5" />
                         </span>
                         <div className="min-w-0">
-                          <p className="truncate text-[15px] font-semibold text-[#1C1B1B]">
+                          <p className="truncate text-[15px] font-semibold text-[#111111]">
                             {tx.note || catLabel}
                           </p>
-                          <p className="mt-0.5 text-xs text-[#5A665F]">
+                          <p className="mt-0.5 text-xs text-[#666666]">
                             {catLabel} · {tx.time}
                           </p>
                         </div>
                       </div>
                       <span
                         className={`shrink-0 font-bold tabular-nums ${
-                          tx.type === 'income' ? 'text-[#047857]' : 'text-[#1C1B1B]'
+                          tx.type === 'income' ? 'text-[#111111]' : 'text-[#111111]'
                         }`}
                       >
                         {tx.type === 'income' ? '+' : '-'}
@@ -262,38 +262,38 @@ export function HistoryScreen({
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-4">
           <div className="w-full max-w-lg rounded-3xl bg-white p-5">
             <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold text-[#1C1B1B]">{t.txDetailsTitle}</h2>
+              <h2 className="text-lg font-bold text-[#111111]">{t.txDetailsTitle}</h2>
               <button
                 type="button"
                 onClick={() => setSelectedTx(null)}
                 aria-label={t.closeAria}
-                className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-[#F5F7F6]"
+                className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-[#F7F7F5]"
               >
                 <X className="h-5 w-5" aria-hidden="true" />
               </button>
             </div>
 
-            <div className="mt-4 divide-y divide-[#E3E8E5] rounded-2xl border border-[#E3E8E5] text-sm">
+            <div className="mt-4 divide-y divide-[#E5E5E0] rounded-2xl border border-[#E5E5E0] text-sm">
               <div className="flex justify-between px-4 py-3">
-                <span className="text-[#5A665F]">{t.amountLabel}</span>
+                <span className="text-[#666666]">{t.amountLabel}</span>
                 <span className="font-bold tabular-nums">
                   {selectedTx.type === 'income' ? '+' : '-'}
                   {formatMoney(selectedTx.amount, currency, false, language)}
                 </span>
               </div>
               <div className="flex justify-between px-4 py-3">
-                <span className="text-[#5A665F]">{t.dateLabel}</span>
+                <span className="text-[#666666]">{t.dateLabel}</span>
                 <span className="font-semibold">{selectedTx.date} · {selectedTx.time}</span>
               </div>
               <div className="flex justify-between px-4 py-3">
-                <span className="text-[#5A665F]">{t.repeatLabel}</span>
+                <span className="text-[#666666]">{t.repeatLabel}</span>
                 <span className="font-semibold">
                   {selectedTx.repeatMonthly ? t.repeatMonthlyVal : t.doesNotRepeat}
                 </span>
               </div>
               {selectedTx.note && (
                 <div className="flex justify-between px-4 py-3">
-                  <span className="text-[#5A665F]">{t.noteLabel}</span>
+                  <span className="text-[#666666]">{t.noteLabel}</span>
                   <span className="font-semibold">{selectedTx.note}</span>
                 </div>
               )}
@@ -309,7 +309,7 @@ export function HistoryScreen({
                     <button
                       type="button"
                       onClick={() => setConfirmDelete(false)}
-                      className="min-h-11 flex-1 rounded-full border border-[#E3E8E5] bg-white text-xs font-semibold text-[#5A665F]"
+                      className="min-h-11 flex-1 rounded-full border border-[#E5E5E0] bg-white text-xs font-semibold text-[#666666]"
                     >
                       {t.cancelBtn}
                     </button>
@@ -345,7 +345,7 @@ export function HistoryScreen({
 
       {/* 5-second Undo Toast */}
       {undoTx && (
-        <div className="fixed bottom-20 left-4 right-4 z-40 mx-auto flex max-w-lg items-center justify-between rounded-2xl bg-[#1C1B1B] px-4 py-3 text-white shadow-lg">
+        <div className="fixed bottom-20 left-4 right-4 z-40 mx-auto flex max-w-lg items-center justify-between rounded-2xl bg-[#111111] px-4 py-3 text-white shadow-lg">
           <span className="text-xs font-medium">{t.txDeletedToast}</span>
           <button
             type="button"
@@ -353,7 +353,7 @@ export function HistoryScreen({
               onRestoreTransaction(undoTx);
               setUndoTx(null);
             }}
-            className="inline-flex items-center gap-1 rounded-full bg-[#047857] px-3 py-1 text-xs font-semibold text-white"
+            className="inline-flex items-center gap-1 rounded-full bg-[#111111] px-3 py-1 text-xs font-semibold text-white"
           >
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
             {t.undoBtn}

@@ -113,12 +113,12 @@ export function InsightsScreen({
   return (
     <div className="space-y-5 pb-4">
       <header className="pt-2">
-        <h1 className="text-2xl font-bold text-[#1C1B1B]">{t.insightsTitle}</h1>
-        <p className="text-xs text-[#5A665F]">{t.insightsSub}</p>
+        <h1 className="text-2xl font-bold text-[#111111]">{t.insightsTitle}</h1>
+        <p className="text-xs text-[#666666]">{t.insightsSub}</p>
       </header>
 
       {/* Period Selector */}
-      <div className="grid grid-cols-3 gap-1 rounded-full bg-[#F5F7F6] p-1">
+      <div className="grid grid-cols-3 gap-1 rounded-full bg-[#F7F7F5] p-1">
         {(
           [
             { id: 'week', label: t.week },
@@ -131,7 +131,7 @@ export function InsightsScreen({
             type="button"
             onClick={() => setPeriod(p.id)}
             className={`min-h-10 rounded-full text-xs font-semibold transition-colors ${
-              period === p.id ? 'bg-[#047857] text-white' : 'text-[#5A665F]'
+              period === p.id ? 'bg-[#111111] text-white' : 'text-[#666666]'
             }`}
           >
             {p.label}
@@ -146,17 +146,17 @@ export function InsightsScreen({
             type="button"
             onClick={() => setMonthOffset((m) => m - 1)}
             aria-label={t.prevMonthAria}
-            className="flex h-9 w-9 items-center justify-center rounded-full border border-[#E3E8E5] bg-[#F5F7F6]"
+            className="flex h-9 w-9 items-center justify-center rounded-full border border-[#E5E5E0] bg-[#F7F7F5]"
           >
             <ChevronLeft className="h-4 w-4" aria-hidden="true" />
           </button>
-          <span className="text-sm font-bold text-[#1C1B1B]">{formatMonthTitle(activeMonthKey, language)}</span>
+          <span className="text-sm font-bold text-[#111111]">{formatMonthTitle(activeMonthKey, language)}</span>
           <button
             type="button"
             onClick={() => setMonthOffset((m) => Math.min(0, m + 1))}
             disabled={monthOffset >= 0}
             aria-label={t.nextMonthAria}
-            className="flex h-9 w-9 items-center justify-center rounded-full border border-[#E3E8E5] bg-[#F5F7F6] disabled:opacity-40"
+            className="flex h-9 w-9 items-center justify-center rounded-full border border-[#E5E5E0] bg-[#F7F7F5] disabled:opacity-40"
           >
             <ChevronRight className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -164,7 +164,7 @@ export function InsightsScreen({
       )}
 
       {/* Total Spent Hero Card */}
-      <section className="rounded-3xl bg-[#047857] p-5 text-white">
+      <section className="rounded-3xl bg-[#111111] p-5 text-white">
         <p className="text-xs font-medium text-white/80">{t.totalSpent}</p>
         <p className="mt-1 text-[28px] font-bold tabular-nums">
           {formatMoney(totalSpent, currency, hideBalances, language)}
@@ -178,13 +178,13 @@ export function InsightsScreen({
 
       {/* Top Insight Yellow Banner (Penty) */}
       {topCategory && (
-        <div className="flex items-start gap-3 rounded-2xl border border-[#DEB223]/50 bg-[#FCF4DA] p-4">
+        <div className="flex items-start gap-3 rounded-2xl border border-[#FACC15]/50 bg-[#FEF9C3] p-4">
           <Lightbulb className="mt-0.5 h-5 w-5 shrink-0 text-[#CC6F2C]" aria-hidden="true" />
           <div>
             <p className="text-[11px] font-bold uppercase tracking-wider text-[#CC6F2C]">
               {t.topInsightBadge}
             </p>
-            <p className="mt-0.5 text-xs font-medium text-[#1C1B1B]">
+            <p className="mt-0.5 text-xs font-medium text-[#111111]">
               {getCategoryName(topCategory, language)} ({topCategory.pct}%)
             </p>
           </div>
@@ -192,15 +192,15 @@ export function InsightsScreen({
       )}
 
       {/* By Category Donut Chart / List View */}
-      <section className="rounded-2xl border border-[#E3E8E5] bg-white p-4">
+      <section className="rounded-2xl border border-[#E5E5E0] bg-white p-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-sm font-bold text-[#1C1B1B]">{t.spendingByCategory}</h2>
-          <div className="flex rounded-full bg-[#F5F7F6] p-0.5 text-[11px] font-semibold">
+          <h2 className="text-sm font-bold text-[#111111]">{t.spendingByCategory}</h2>
+          <div className="flex rounded-full bg-[#F7F7F5] p-0.5 text-[11px] font-semibold">
             <button
               type="button"
               onClick={() => setViewMode('chart')}
               className={`rounded-full px-3 py-1 ${
-                viewMode === 'chart' ? 'bg-[#047857] text-white' : 'text-[#5A665F]'
+                viewMode === 'chart' ? 'bg-[#111111] text-white' : 'text-[#666666]'
               }`}
             >
               {t.chartView}
@@ -209,7 +209,7 @@ export function InsightsScreen({
               type="button"
               onClick={() => setViewMode('list')}
               className={`rounded-full px-3 py-1 ${
-                viewMode === 'list' ? 'bg-[#047857] text-white' : 'text-[#5A665F]'
+                viewMode === 'list' ? 'bg-[#111111] text-white' : 'text-[#666666]'
               }`}
             >
               {t.listView}
@@ -218,12 +218,12 @@ export function InsightsScreen({
         </div>
 
         {breakdown.length === 0 ? (
-          <p className="py-8 text-center text-xs text-[#5A665F]">{t.noExpensesPeriod}</p>
+          <p className="py-8 text-center text-xs text-[#666666]">{t.noExpensesPeriod}</p>
         ) : viewMode === 'chart' ? (
           <div className="mt-4 flex flex-col items-center gap-4 sm:flex-row">
             <div className="relative flex h-36 w-36 shrink-0 items-center justify-center">
               <svg className="h-36 w-36 -rotate-90" viewBox="0 0 140 140">
-                <circle cx="70" cy="70" r="52" fill="none" stroke="#F5F7F6" strokeWidth="18" />
+                <circle cx="70" cy="70" r="52" fill="none" stroke="#F7F7F5" strokeWidth="18" />
                 {donutSegments.map((seg) => (
                   <circle
                     key={seg.id}
@@ -239,19 +239,19 @@ export function InsightsScreen({
                 ))}
               </svg>
               <div className="absolute text-center">
-                <p className="text-base font-bold text-[#1C1B1B]">{breakdown.length}</p>
-                <p className="text-[10px] text-[#5A665F]">{t.categoriesWord}</p>
+                <p className="text-base font-bold text-[#111111]">{breakdown.length}</p>
+                <p className="text-[10px] text-[#666666]">{t.categoriesWord}</p>
               </div>
             </div>
 
             <div className="w-full space-y-2">
               {breakdown.map((item) => (
                 <div key={item.id} className="flex items-center justify-between text-xs">
-                  <span className="flex items-center gap-2 text-[#3E4943]">
+                  <span className="flex items-center gap-2 text-[#404040]">
                     <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: item.color }} />
                     <span>{getCategoryName(item, language)}</span>
                   </span>
-                  <span className="font-bold tabular-nums text-[#1C1B1B]">{item.pct}%</span>
+                  <span className="font-bold tabular-nums text-[#111111]">{item.pct}%</span>
                 </div>
               ))}
             </div>
@@ -261,15 +261,15 @@ export function InsightsScreen({
             {breakdown.map((item) => (
               <div key={item.id}>
                 <div className="flex justify-between text-xs">
-                  <span className="font-semibold text-[#1C1B1B]">
+                  <span className="font-semibold text-[#111111]">
                     {getCategoryName(item, language)}
                   </span>
-                  <span className="font-bold tabular-nums text-[#1C1B1B]">
+                  <span className="font-bold tabular-nums text-[#111111]">
                     {formatMoney(item.spent, currency, hideBalances, language)}{' '}
-                    <span className="font-normal text-[#5A665F]">({item.pct}%)</span>
+                    <span className="font-normal text-[#666666]">({item.pct}%)</span>
                   </span>
                 </div>
-                <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-[#F5F7F6]">
+                <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-[#F7F7F5]">
                   <div
                     className="h-full rounded-full"
                     style={{ width: `${item.pct}%`, backgroundColor: item.color }}
@@ -282,8 +282,8 @@ export function InsightsScreen({
       </section>
 
       {/* Monthly Bar Chart */}
-      <section className="rounded-2xl border border-[#E3E8E5] bg-white p-4">
-        <h2 className="text-sm font-bold text-[#1C1B1B]">{t.last6Months}</h2>
+      <section className="rounded-2xl border border-[#E5E5E0] bg-white p-4">
+        <h2 className="text-sm font-bold text-[#111111]">{t.last6Months}</h2>
         <div className="mt-4 flex h-32 items-end justify-between gap-2 px-1">
           {monthlyBars.bars.map((bar) => {
             const heightPct = Math.max(8, Math.round((bar.amount / monthlyBars.max) * 100));
@@ -292,12 +292,12 @@ export function InsightsScreen({
                 <div className="flex h-24 w-full items-end justify-center">
                   <div
                     className={`w-full max-w-8 rounded-t-lg transition-all ${
-                      bar.active ? 'bg-[#047857]' : 'bg-[#E3E8E5]'
+                      bar.active ? 'bg-[#111111]' : 'bg-[#E5E5E0]'
                     }`}
                     style={{ height: `${heightPct}%` }}
                   />
                 </div>
-                <span className={`text-[11px] font-semibold ${bar.active ? 'text-[#047857]' : 'text-[#5A665F]'}`}>
+                <span className={`text-[11px] font-semibold ${bar.active ? 'text-[#111111]' : 'text-[#666666]'}`}>
                   {bar.label}
                 </span>
               </div>

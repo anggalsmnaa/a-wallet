@@ -20,13 +20,13 @@ const STORAGE_KEY = 'a-wallet:penty:v1';
 
 export const PENTY_CATEGORIES: PentyCategory[] = [
   { id: 'food', name: 'Food & Dining', nameId: 'Makan & Minum', type: 'expense', icon: 'utensils', color: '#CC6F2C', monthlyBudget: 1500000 },
-  { id: 'shopping', name: 'Shopping', nameId: 'Belanja', type: 'expense', icon: 'shopping-bag', color: '#6B7342', monthlyBudget: 1000000 },
+  { id: 'shopping', name: 'Shopping', nameId: 'Belanja', type: 'expense', icon: 'shopping-bag', color: '#EAB308', monthlyBudget: 1000000 },
   { id: 'bills', name: 'Bills & Utilities', nameId: 'Tagihan & Utilitas', type: 'expense', icon: 'zap', color: '#3D4A52', monthlyBudget: 1200000 },
   { id: 'transport', name: 'Transport', nameId: 'Transportasi', type: 'expense', icon: 'car', color: '#5C72AB', monthlyBudget: 600000 },
-  { id: 'health', name: 'Health', nameId: 'Kesehatan', type: 'expense', icon: 'heart-pulse', color: '#DEB223', monthlyBudget: 500000 },
+  { id: 'health', name: 'Health', nameId: 'Kesehatan', type: 'expense', icon: 'heart-pulse', color: '#FACC15', monthlyBudget: 500000 },
   { id: 'entertainment', name: 'Entertainment', nameId: 'Hiburan', type: 'expense', icon: 'film', color: '#8A5A83', monthlyBudget: 400000 },
-  { id: 'income', name: 'Income', nameId: 'Pemasukan / Gaji', type: 'income', icon: 'trending-up', color: '#047857' },
-  { id: 'other', name: 'Other', nameId: 'Lainnya', type: 'both', icon: 'package', color: '#5A665F' },
+  { id: 'income', name: 'Income', nameId: 'Pemasukan / Gaji', type: 'income', icon: 'trending-up', color: '#111111' },
+  { id: 'other', name: 'Other', nameId: 'Lainnya', type: 'both', icon: 'package', color: '#666666' },
 ];
 
 function buildCategoriesForCurrency(currency: AppCurrency): PentyCategory[] {
@@ -439,7 +439,7 @@ export function usePentyStore() {
           targetAmount: amt.g2t,
           savedAmount: amt.g2s,
           deadline: 'Mar 2027',
-          color: '#6B7342',
+          color: '#EAB308',
           icon: 'laptop',
           deposits: [{ id: 'dep3', amount: amt.g2s, note: copy.depBonus, date: `${month}-02` }],
         },

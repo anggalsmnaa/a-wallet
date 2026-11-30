@@ -1,21 +1,21 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
   <defs>
     <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#059669" />
-      <stop offset="52%" stop-color="#047857" />
-      <stop offset="100%" stop-color="#065F46" />
+      <stop offset="0%" stop-color="#222222" />
+      <stop offset="52%" stop-color="#111111" />
+      <stop offset="100%" stop-color="#050505" />
     </linearGradient>
     <linearGradient id="cardBack" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#D1FAE5" />
-      <stop offset="100%" stop-color="#A7F3D0" />
+      <stop offset="0%" stop-color="#FEF08A" />
+      <stop offset="100%" stop-color="#FACC15" />
     </linearGradient>
     <linearGradient id="foldShade" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#064E3B" stop-opacity="0.22" />
-      <stop offset="100%" stop-color="#064E3B" stop-opacity="0" />
+      <stop offset="0%" stop-color="#000000" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#000000" stop-opacity="0" />
     </linearGradient>
     <linearGradient id="gold" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#F5CA3D" />
-      <stop offset="100%" stop-color="#DEB223" />
+      <stop offset="0%" stop-color="#FDE047" />
+      <stop offset="100%" stop-color="#EAB308" />
     </linearGradient>
   </defs>
 
@@ -24,7 +24,7 @@
   <path d="M424 388 H600 V744 C600 778 572 806 538 806 H486 C452 806 424 778 424 744 Z" fill="#FFFFFF" />
   <rect x="424" y="426" width="176" height="44" fill="url(#foldShade)" />
   <path d="M232 288 C232 254 260 226 294 226 H730 C764 226 792 254 792 288 V382 C792 416 764 444 730 444 H294 C260 444 232 416 232 382 Z" fill="#FFFFFF" />
-  <line x1="296" y1="274" x2="640" y2="274" stroke="#E8F5EF" stroke-width="10" stroke-linecap="round" />
-  <rect x="654" y="300" width="96" height="72" rx="36" fill="#047857" opacity="0.10" />
+  <line x1="296" y1="274" x2="640" y2="274" stroke="#F5F5F0" stroke-width="10" stroke-linecap="round" />
+  <rect x="654" y="300" width="96" height="72" rx="36" fill="#111111" opacity="0.08" />
   <circle cx="702" cy="336" r="34" fill="url(#gold)" />
 </svg>

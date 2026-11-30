@@ -19,7 +19,7 @@ export default defineConfig(({ command }) => {
           name: 'Tallyo',
           short_name: 'Tallyo',
           description: 'Personal & family expense tracker — fast, calm, and offline-first.',
-          theme_color: '#047857',
+          theme_color: '#111111',
           background_color: '#ffffff',
           display: 'standalone',
           orientation: 'portrait',

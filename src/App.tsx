@@ -75,7 +75,7 @@ export function App() {
   }
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-lg flex-col bg-white text-[#1C1B1B]">
+    <div className="mx-auto flex min-h-dvh max-w-lg flex-col bg-white text-[#111111]">
       <main className="safe-top flex-1 px-4 pb-24">
         {tab === 'home' && (
           <HomeScreen
@@ -150,10 +150,10 @@ export function App() {
         )}
       </main>
 
-      {/* Penty 5-Tab Bottom Navigation Bar with #E8F5EF Pill Indicator */}
+      {/* Penty 5-Tab Bottom Navigation Bar with #FEF9C3 Pill Indicator */}
       <nav
         aria-label="Main navigation"
-        className="safe-bottom fixed bottom-0 left-0 right-0 z-30 border-t border-[#E3E8E5] bg-white/95 backdrop-blur-md"
+        className="safe-bottom fixed bottom-0 left-0 right-0 z-30 border-t border-[#E5E5E0] bg-white/95 backdrop-blur-md"
       >
         <div className="mx-auto grid max-w-lg grid-cols-5 items-center px-2 pt-1.5">
           {(
@@ -172,12 +172,12 @@ export function App() {
                 type="button"
                 onClick={() => setTab(id)}
                 className={`flex min-h-12 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${
-                  active ? 'text-[#047857]' : 'text-[#5A665F]'
+                  active ? 'text-[#111111]' : 'text-[#666666]'
                 }`}
               >
                 <span
                   className={`flex h-8 w-14 items-center justify-center rounded-full transition-colors ${
-                    active ? 'bg-[#E8F5EF]' : ''
+                    active ? 'bg-[#FEF9C3]' : ''
                   }`}
                 >
                   <Icon className="h-5 w-5" aria-hidden="true" />

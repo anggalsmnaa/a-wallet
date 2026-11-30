@@ -161,7 +161,7 @@ export function AddTransactionFlow({
     <dialog
       ref={dialogRef}
       aria-labelledby="add-tx-title"
-      className="m-0 h-dvh max-h-dvh w-full max-w-none border-0 bg-white p-0 text-[#1C1B1B]"
+      className="m-0 h-dvh max-h-dvh w-full max-w-none border-0 bg-white p-0 text-[#111111]"
     >
       <div className="mx-auto flex h-full max-w-lg flex-col px-5 pb-6 safe-top">
         {/* Top Bar */}
@@ -171,21 +171,21 @@ export function AddTransactionFlow({
               type="button"
               onClick={() => setStep((s) => (s - 1) as FlowStep)}
               aria-label={t.backAria}
-              className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-[#F5F7F6]"
+              className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-[#F7F7F5]"
             >
               <ArrowLeft className="h-5 w-5" aria-hidden="true" />
             </button>
           ) : (
             <div className="h-10 w-10" />
           )}
-          <span className="text-xs font-semibold text-[#5A665F]">
+          <span className="text-xs font-semibold text-[#666666]">
             {step < 4 ? `${step} / 3` : ''}
           </span>
           <button
             type="button"
             onClick={() => dialogRef.current?.close()}
             aria-label={t.closeAria}
-            className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-[#F5F7F6]"
+            className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-[#F7F7F5]"
           >
             <X className="h-5 w-5" aria-hidden="true" />
           </button>
@@ -194,18 +194,18 @@ export function AddTransactionFlow({
         {/* STEP 1: ENTER AMOUNT + CUSTOM KEYPAD */}
         {step === 1 && (
           <div className="flex flex-1 flex-col">
-            <h1 id="add-tx-title" className="text-2xl font-bold text-[#1C1B1B]">
+            <h1 id="add-tx-title" className="text-2xl font-bold text-[#111111]">
               {t.enterAmountTitle}
             </h1>
-            <p className="mt-1 text-sm text-[#5A665F]">{t.enterAmountSub}</p>
+            <p className="mt-1 text-sm text-[#666666]">{t.enterAmountSub}</p>
 
             {/* Expense / Income Toggle */}
-            <div className="mt-5 grid grid-cols-2 gap-1.5 rounded-full bg-[#F5F7F6] p-1">
+            <div className="mt-5 grid grid-cols-2 gap-1.5 rounded-full bg-[#F7F7F5] p-1">
               <button
                 type="button"
                 onClick={() => setType('expense')}
                 className={`flex min-h-11 items-center justify-center gap-1.5 rounded-full text-sm font-semibold transition-colors ${
-                  type === 'expense' ? 'bg-[#047857] text-white' : 'text-[#5A665F]'
+                  type === 'expense' ? 'bg-[#111111] text-white' : 'text-[#666666]'
                 }`}
               >
                 <ArrowUp className="h-4 w-4" aria-hidden="true" />
@@ -215,7 +215,7 @@ export function AddTransactionFlow({
                 type="button"
                 onClick={() => setType('income')}
                 className={`flex min-h-11 items-center justify-center gap-1.5 rounded-full text-sm font-semibold transition-colors ${
-                  type === 'income' ? 'bg-[#047857] text-white' : 'text-[#5A665F]'
+                  type === 'income' ? 'bg-[#111111] text-white' : 'text-[#666666]'
                 }`}
               >
                 <ArrowDown className="h-4 w-4" aria-hidden="true" />
@@ -227,7 +227,7 @@ export function AddTransactionFlow({
             <div className="mt-7 text-center">
               <div
                 className={`inline-block border-b-2 pb-2 text-4xl font-bold tracking-tight tabular-nums ${
-                  error ? 'border-[#C4271B] text-[#C4271B]' : 'border-[#047857] text-[#1C1B1B]'
+                  error ? 'border-[#C4271B] text-[#C4271B]' : 'border-[#111111] text-[#111111]'
                 }`}
               >
                 {formatMoney(numericAmount, currency, false, language)}
@@ -242,7 +242,7 @@ export function AddTransactionFlow({
                   key={val}
                   type="button"
                   onClick={() => addQuick(val)}
-                  className="rounded-full border border-[#E3E8E5] bg-[#F5F7F6] px-4 py-2 text-xs font-semibold text-[#3E4943] hover:border-[#047857] hover:bg-[#E8F5EF] hover:text-[#047857]"
+                  className="rounded-full border border-[#E5E5E0] bg-[#F7F7F5] px-4 py-2 text-xs font-semibold text-[#404040] hover:border-[#111111] hover:bg-[#FEF9C3] hover:text-[#111111]"
                 >
                   +{new Intl.NumberFormat(numLocale).format(val)}
                 </button>
@@ -254,7 +254,7 @@ export function AddTransactionFlow({
               <button
                 type="button"
                 onClick={handleStep1Next}
-                className="min-h-13 w-full rounded-full bg-[#047857] text-base font-semibold text-white hover:bg-[#065F46]"
+                className="min-h-13 w-full rounded-full bg-[#111111] text-base font-semibold text-white hover:bg-[#222222]"
               >
                 {t.continueBtn}
               </button>
@@ -265,7 +265,7 @@ export function AddTransactionFlow({
                     key={d}
                     type="button"
                     onClick={() => appendDigit(d)}
-                    className="flex h-12 items-center justify-center rounded-2xl bg-[#F5F7F6] text-xl font-semibold text-[#1C1B1B] active:bg-[#E8F5EF]"
+                    className="flex h-12 items-center justify-center rounded-2xl bg-[#F7F7F5] text-xl font-semibold text-[#111111] active:bg-[#FEF9C3]"
                   >
                     {d}
                   </button>
@@ -273,14 +273,14 @@ export function AddTransactionFlow({
                 <button
                   type="button"
                   onClick={() => appendDigit(currency === 'IDR' ? '000' : '00')}
-                  className="flex h-12 items-center justify-center rounded-2xl bg-[#F5F7F6] text-base font-semibold text-[#5A665F]"
+                  className="flex h-12 items-center justify-center rounded-2xl bg-[#F7F7F5] text-base font-semibold text-[#666666]"
                 >
                   {currency === 'IDR' ? '000' : '00'}
                 </button>
                 <button
                   type="button"
                   onClick={() => appendDigit('0')}
-                  className="flex h-12 items-center justify-center rounded-2xl bg-[#F5F7F6] text-xl font-semibold text-[#1C1B1B] active:bg-[#E8F5EF]"
+                  className="flex h-12 items-center justify-center rounded-2xl bg-[#F7F7F5] text-xl font-semibold text-[#111111] active:bg-[#FEF9C3]"
                 >
                   0
                 </button>
@@ -288,7 +288,7 @@ export function AddTransactionFlow({
                   type="button"
                   onClick={() => setRawAmount((p) => p.slice(0, -1))}
                   aria-label={t.deleteAria}
-                  className="flex h-12 items-center justify-center rounded-2xl bg-[#F5F7F6] text-[#1C1B1B] active:bg-[#FEF3F2]"
+                  className="flex h-12 items-center justify-center rounded-2xl bg-[#F7F7F5] text-[#111111] active:bg-[#FEF3F2]"
                 >
                   <Delete className="h-5 w-5" aria-hidden="true" />
                 </button>
@@ -300,10 +300,10 @@ export function AddTransactionFlow({
         {/* STEP 2: CHOOSE CATEGORY */}
         {step === 2 && (
           <div className="flex flex-1 flex-col overflow-hidden">
-            <h1 id="add-tx-title" className="text-2xl font-bold text-[#1C1B1B]">
+            <h1 id="add-tx-title" className="text-2xl font-bold text-[#111111]">
               {t.chooseCategoryTitle}
             </h1>
-            <p className="mt-1 text-sm text-[#5A665F]">{t.chooseCategorySub}</p>
+            <p className="mt-1 text-sm text-[#666666]">{t.chooseCategorySub}</p>
 
             <div className="mt-5 flex-1 space-y-2 overflow-y-auto pb-4">
               {categories.map((cat) => {
@@ -315,8 +315,8 @@ export function AddTransactionFlow({
                     onClick={() => setCategoryId(cat.id)}
                     className={`flex w-full items-center justify-between rounded-2xl border p-3.5 text-left transition-colors ${
                       selected
-                        ? 'border-[#047857] bg-[#E8F5EF]/50'
-                        : 'border-[#E3E8E5] bg-white hover:border-[#047857]/40'
+                        ? 'border-[#111111] bg-[#FEF9C3]/50'
+                        : 'border-[#E5E5E0] bg-white hover:border-[#111111]/40'
                     }`}
                   >
                     <div className="flex items-center gap-3">
@@ -326,13 +326,13 @@ export function AddTransactionFlow({
                       >
                         <CategoryIcon name={cat.icon} className="h-5 w-5" />
                       </span>
-                      <span className="text-[15px] font-semibold text-[#1C1B1B]">
+                      <span className="text-[15px] font-semibold text-[#111111]">
                         {getCategoryName(cat, language)}
                       </span>
                     </div>
                     <span
                       className={`flex h-6 w-6 items-center justify-center rounded-full border ${
-                        selected ? 'border-[#047857] bg-[#047857] text-white' : 'border-[#E3E8E5]'
+                        selected ? 'border-[#111111] bg-[#111111] text-white' : 'border-[#E5E5E0]'
                       }`}
                     >
                       {selected && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
@@ -346,7 +346,7 @@ export function AddTransactionFlow({
               <button
                 type="button"
                 onClick={() => setStep(3)}
-                className="min-h-13 w-full rounded-full bg-[#047857] text-base font-semibold text-white hover:bg-[#065F46]"
+                className="min-h-13 w-full rounded-full bg-[#111111] text-base font-semibold text-white hover:bg-[#222222]"
               >
                 {t.continueBtn}
               </button>
@@ -357,17 +357,17 @@ export function AddTransactionFlow({
         {/* STEP 3: ADD DETAILS */}
         {step === 3 && (
           <div className="flex flex-1 flex-col">
-            <h1 id="add-tx-title" className="text-2xl font-bold text-[#1C1B1B]">
+            <h1 id="add-tx-title" className="text-2xl font-bold text-[#111111]">
               {t.addDetailsTitle}
             </h1>
-            <p className="mt-1 text-sm text-[#5A665F]">{t.addDetailsSub}</p>
+            <p className="mt-1 text-sm text-[#666666]">{t.addDetailsSub}</p>
 
             <div className="mt-6 space-y-4">
               {/* Amount summary + Change */}
-              <div className="flex items-center justify-between rounded-2xl border border-[#E3E8E5] bg-[#F5F7F6] px-4 py-3.5">
+              <div className="flex items-center justify-between rounded-2xl border border-[#E5E5E0] bg-[#F7F7F5] px-4 py-3.5">
                 <div>
-                  <p className="text-xs text-[#5A665F]">{t.amountLabel}</p>
-                  <p className="mt-0.5 text-lg font-bold tabular-nums text-[#1C1B1B]">
+                  <p className="text-xs text-[#666666]">{t.amountLabel}</p>
+                  <p className="mt-0.5 text-lg font-bold tabular-nums text-[#111111]">
                     {type === 'expense' ? '-' : '+'}
                     {formatMoney(numericAmount, currency, false, language)}
                   </p>
@@ -375,7 +375,7 @@ export function AddTransactionFlow({
                 <button
                   type="button"
                   onClick={() => setStep(1)}
-                  className="text-xs font-semibold text-[#047857]"
+                  className="text-xs font-semibold text-[#111111]"
                 >
                   {t.changeBtn}
                 </button>
@@ -385,19 +385,19 @@ export function AddTransactionFlow({
               <button
                 type="button"
                 onClick={() => setStep(2)}
-                className="flex w-full items-center justify-between rounded-2xl border border-[#E3E8E5] bg-white px-4 py-3.5 text-left"
+                className="flex w-full items-center justify-between rounded-2xl border border-[#E5E5E0] bg-white px-4 py-3.5 text-left"
               >
-                <span className="text-xs font-medium text-[#5A665F]">
+                <span className="text-xs font-medium text-[#666666]">
                   {t.categoryLabel}
                 </span>
-                <span className="text-sm font-semibold text-[#1C1B1B]">
+                <span className="text-sm font-semibold text-[#111111]">
                   {getCategoryName(selectedCategory, language)} &rsaquo;
                 </span>
               </button>
 
               {/* Date */}
               <div>
-                <label htmlFor="penty-date" className="mb-1.5 block text-xs font-semibold text-[#5A665F]">
+                <label htmlFor="penty-date" className="mb-1.5 block text-xs font-semibold text-[#666666]">
                   {t.dateLabel}
                 </label>
                 <input
@@ -405,13 +405,13 @@ export function AddTransactionFlow({
                   type="date"
                   value={date}
                   onChange={(e) => setDate(e.target.value)}
-                  className="min-h-12 w-full rounded-xl border border-[#E3E8E5] bg-[#F5F7F6] px-3.5 outline-none focus-visible:border-[#047857]"
+                  className="min-h-12 w-full rounded-xl border border-[#E5E5E0] bg-[#F7F7F5] px-3.5 outline-none focus-visible:border-[#111111]"
                 />
               </div>
 
               {/* Note */}
               <div>
-                <label htmlFor="penty-note" className="mb-1.5 block text-xs font-semibold text-[#5A665F]">
+                <label htmlFor="penty-note" className="mb-1.5 block text-xs font-semibold text-[#666666]">
                   {t.noteOptionalLabel}
                 </label>
                 <input
@@ -420,17 +420,17 @@ export function AddTransactionFlow({
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
                   placeholder={t.notePlaceholder}
-                  className="min-h-12 w-full rounded-xl border border-[#E3E8E5] bg-[#F5F7F6] px-3.5 outline-none focus-visible:border-[#047857] focus-visible:bg-white"
+                  className="min-h-12 w-full rounded-xl border border-[#E5E5E0] bg-[#F7F7F5] px-3.5 outline-none focus-visible:border-[#111111] focus-visible:bg-white"
                 />
               </div>
 
               {/* Repeat monthly toggle */}
-              <label className="flex items-center justify-between rounded-2xl border border-[#E3E8E5] bg-white px-4 py-3.5">
+              <label className="flex items-center justify-between rounded-2xl border border-[#E5E5E0] bg-white px-4 py-3.5">
                 <div>
-                  <p className="text-sm font-semibold text-[#1C1B1B]">
+                  <p className="text-sm font-semibold text-[#111111]">
                     {t.repeatMonthlyTitle}
                   </p>
-                  <p className="text-xs text-[#5A665F]">
+                  <p className="text-xs text-[#666666]">
                     {t.repeatMonthlySub}
                   </p>
                 </div>
@@ -438,7 +438,7 @@ export function AddTransactionFlow({
                   type="checkbox"
                   checked={repeatMonthly}
                   onChange={(e) => setRepeatMonthly(e.target.checked)}
-                  className="h-5 w-5 accent-[#047857]"
+                  className="h-5 w-5 accent-[#111111]"
                 />
               </label>
             </div>
@@ -447,7 +447,7 @@ export function AddTransactionFlow({
               <button
                 type="button"
                 onClick={handleSave}
-                className="min-h-13 w-full rounded-full bg-[#047857] text-base font-semibold text-white hover:bg-[#065F46]"
+                className="min-h-13 w-full rounded-full bg-[#111111] text-base font-semibold text-white hover:bg-[#222222]"
               >
                 {t.saveTxBtn}
               </button>
@@ -458,49 +458,49 @@ export function AddTransactionFlow({
         {/* STEP 4: TRANSACTION SAVED + GENTLE BUDGET WARNING */}
         {step === 4 && (
           <div className="flex flex-1 flex-col pt-4 text-center">
-            <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-[#047857] text-white">
+            <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-[#111111] text-white">
               <Check className="h-10 w-10" aria-hidden="true" />
             </div>
-            <h1 id="add-tx-title" className="mt-5 text-2xl font-bold text-[#1C1B1B]">
+            <h1 id="add-tx-title" className="mt-5 text-2xl font-bold text-[#111111]">
               {t.txSavedTitle}
             </h1>
-            <p className="mt-1.5 text-sm text-[#5A665F]">
+            <p className="mt-1.5 text-sm text-[#666666]">
               {formatMoney(numericAmount, currency, false, language)} {t.addedToWord}{' '}
               {getCategoryName(selectedCategory, language)}.
             </p>
 
-            <div className="mt-6 divide-y divide-[#E3E8E5] rounded-2xl border border-[#E3E8E5] bg-white text-left text-sm">
+            <div className="mt-6 divide-y divide-[#E5E5E0] rounded-2xl border border-[#E5E5E0] bg-white text-left text-sm">
               <div className="flex justify-between px-4 py-3">
-                <span className="text-[#5A665F]">{t.amountLabel}</span>
+                <span className="text-[#666666]">{t.amountLabel}</span>
                 <span className="font-bold tabular-nums">
                   {type === 'expense' ? '-' : '+'}
                   {formatMoney(numericAmount, currency, false, language)}
                 </span>
               </div>
               <div className="flex justify-between px-4 py-3">
-                <span className="text-[#5A665F]">{t.categoryLabel}</span>
+                <span className="text-[#666666]">{t.categoryLabel}</span>
                 <span className="font-semibold">{getCategoryName(selectedCategory, language)}</span>
               </div>
               {note && (
                 <div className="flex justify-between px-4 py-3">
-                  <span className="text-[#5A665F]">{t.noteLabel}</span>
+                  <span className="text-[#666666]">{t.noteLabel}</span>
                   <span className="font-semibold">{note}</span>
                 </div>
               )}
               <div className="flex justify-between px-4 py-3">
-                <span className="text-[#5A665F]">{t.dateLabel}</span>
+                <span className="text-[#666666]">{t.dateLabel}</span>
                 <span className="font-semibold">{date}</span>
               </div>
             </div>
 
             {budgetWarning && (
-              <div className="mt-4 flex items-start gap-3 rounded-2xl border border-[#DEB223]/50 bg-[#FCF4DA] p-4 text-left">
+              <div className="mt-4 flex items-start gap-3 rounded-2xl border border-[#FACC15]/50 bg-[#FEF9C3] p-4 text-left">
                 <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-[#CC6F2C]" aria-hidden="true" />
                 <div>
-                  <p className="text-sm font-bold text-[#1C1B1B]">
+                  <p className="text-sm font-bold text-[#111111]">
                     {budgetWarning.pct}% · {budgetWarning.catName}
                   </p>
-                  <p className="mt-0.5 text-xs text-[#3E4943]">
+                  <p className="mt-0.5 text-xs text-[#404040]">
                     {formatMoney(budgetWarning.left, currency, false, language)} {t.leftWord}
                   </p>
                 </div>
@@ -511,14 +511,14 @@ export function AddTransactionFlow({
               <button
                 type="button"
                 onClick={() => dialogRef.current?.close()}
-                className="min-h-13 w-full rounded-full bg-[#047857] text-base font-semibold text-white hover:bg-[#065F46]"
+                className="min-h-13 w-full rounded-full bg-[#111111] text-base font-semibold text-white hover:bg-[#222222]"
               >
                 {t.doneBtn}
               </button>
               <button
                 type="button"
                 onClick={resetForm}
-                className="min-h-10 w-full text-sm font-semibold text-[#047857]"
+                className="min-h-10 w-full text-sm font-semibold text-[#111111]"
               >
                 {t.addAnotherTx}
               </button>

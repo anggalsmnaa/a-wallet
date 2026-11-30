@@ -206,19 +206,19 @@ export function OnboardingFlow({
   };
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-lg flex-col bg-white px-5 pb-8 text-[#1C1B1B] safe-top">
+    <div className="mx-auto flex min-h-dvh max-w-lg flex-col bg-white px-5 pb-8 text-[#111111] safe-top">
       {/* STEP 1: CHOOSE LANGUAGE */}
       {step === 'language' && (
         <div className="flex flex-1 flex-col pt-4">
           <div className="mb-6 flex items-center gap-2.5">
-            <TallyoLogo className="h-10 w-10 shrink-0" variant="emerald" />
-            <span className="font-display text-xl font-extrabold text-[#1C1B1B]">Tallyo</span>
+            <TallyoLogo className="h-10 w-10 shrink-0" variant="dark" />
+            <span className="font-display text-xl font-extrabold text-[#111111]">Tallyo</span>
           </div>
 
-          <h1 className="text-[28px] font-bold leading-tight text-[#1C1B1B]">
+          <h1 className="text-[28px] font-bold leading-tight text-[#111111]">
             {t.chooseLanguageTitle}
           </h1>
-          <p className="mt-2 text-sm text-[#5A665F]">{t.chooseLanguageSub}</p>
+          <p className="mt-2 text-sm text-[#666666]">{t.chooseLanguageSub}</p>
 
           <div className="mt-6 space-y-2.5">
             {LANGUAGE_OPTIONS.map((opt) => {
@@ -230,29 +230,29 @@ export function OnboardingFlow({
                   onClick={() => onSelectLanguage(opt.code, true)}
                   className={`flex w-full items-center justify-between rounded-2xl border p-4 text-left transition-colors ${
                     active
-                      ? 'border-[#047857] bg-[#E8F5EF]/50'
-                      : 'border-[#E3E8E5] bg-white hover:border-[#047857]/40'
+                      ? 'border-[#111111] bg-[#FEF9C3]/50'
+                      : 'border-[#E5E5E0] bg-white hover:border-[#111111]/40'
                   }`}
                 >
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="text-[15px] font-semibold text-[#1C1B1B]">
+                      <span className="text-[15px] font-semibold text-[#111111]">
                         {opt.nativeName}
                       </span>
                       {opt.isDefault && (
-                        <span className="rounded-full bg-[#E8F5EF] px-2.5 py-0.5 text-[11px] font-semibold text-[#047857]">
+                        <span className="rounded-full bg-[#FEF9C3] px-2.5 py-0.5 text-[11px] font-semibold text-[#111111]">
                           {t.defaultBadge}
                         </span>
                       )}
                     </div>
-                    <p className="mt-0.5 text-xs text-[#5A665F]">{opt.subtitle}</p>
+                    <p className="mt-0.5 text-xs text-[#666666]">{opt.subtitle}</p>
                   </div>
 
                   <span
                     className={`flex h-6 w-6 items-center justify-center rounded-full border ${
                       active
-                        ? 'border-[#047857] bg-[#047857] text-white'
-                        : 'border-[#E3E8E5] bg-white'
+                        ? 'border-[#111111] bg-[#111111] text-white'
+                        : 'border-[#E5E5E0] bg-white'
                     }`}
                   >
                     {active && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
@@ -262,8 +262,8 @@ export function OnboardingFlow({
             })}
           </div>
 
-          <div className="mt-4 flex items-start gap-2.5 rounded-2xl bg-[#F5F7F6] p-3.5 text-xs text-[#3E4943]">
-            <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#047857]" aria-hidden="true" />
+          <div className="mt-4 flex items-start gap-2.5 rounded-2xl bg-[#F7F7F5] p-3.5 text-xs text-[#404040]">
+            <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#111111]" aria-hidden="true" />
             <p>{t.localeInfo}</p>
           </div>
 
@@ -271,7 +271,7 @@ export function OnboardingFlow({
             <button
               type="button"
               onClick={() => setStep('welcome')}
-              className="min-h-13 w-full rounded-full bg-[#047857] text-base font-semibold text-white transition-colors hover:bg-[#065F46]"
+              className="min-h-13 w-full rounded-full bg-[#111111] text-base font-semibold text-white transition-colors hover:bg-[#222222]"
             >
               {t.continueBtn}
             </button>
@@ -286,12 +286,12 @@ export function OnboardingFlow({
             type="button"
             onClick={() => setStep('language')}
             aria-label={t.backAria}
-            className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-[#F5F7F6]"
+            className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-[#F7F7F5]"
           >
             <ArrowLeft className="h-5 w-5" aria-hidden="true" />
           </button>
 
-          <div className="mt-8 rounded-3xl bg-[#047857] p-6 text-white">
+          <div className="mt-8 rounded-3xl bg-[#111111] p-6 text-white">
             <TallyoLogo className="h-12 w-12" variant="glass" />
             <h1 className="mt-5 text-[28px] font-bold leading-tight">
               {t.welcomeHeroTitle}
@@ -308,7 +308,7 @@ export function OnboardingFlow({
                 setError('');
                 setStep('signup');
               }}
-              className="min-h-13 w-full rounded-full bg-[#047857] text-base font-semibold text-white hover:bg-[#065F46]"
+              className="min-h-13 w-full rounded-full bg-[#111111] text-base font-semibold text-white hover:bg-[#222222]"
             >
               {t.createAccount}
             </button>
@@ -321,7 +321,7 @@ export function OnboardingFlow({
                 setLoginWithPin(false);
                 setStep('login');
               }}
-              className="min-h-13 w-full rounded-full border border-[#047857] bg-white text-base font-semibold text-[#047857] hover:bg-[#E8F5EF]"
+              className="min-h-13 w-full rounded-full border border-[#111111] bg-white text-base font-semibold text-[#111111] hover:bg-[#FEF9C3]"
             >
               {t.logIn}
             </button>
@@ -337,7 +337,7 @@ export function OnboardingFlow({
                   notificationsEnabled: true,
                 });
               }}
-              className="min-h-11 w-full text-sm font-semibold text-[#5A665F] hover:text-[#1C1B1B]"
+              className="min-h-11 w-full text-sm font-semibold text-[#666666] hover:text-[#111111]"
             >
               {t.guestMode}
             </button>
@@ -352,17 +352,17 @@ export function OnboardingFlow({
             type="button"
             onClick={() => setStep('welcome')}
             aria-label={t.backAria}
-            className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-[#F5F7F6]"
+            className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-[#F7F7F5]"
           >
             <ArrowLeft className="h-5 w-5" aria-hidden="true" />
           </button>
 
-          <h1 className="mt-4 text-[26px] font-bold text-[#1C1B1B]">{t.createAccount}</h1>
-          <p className="mt-1 text-sm text-[#5A665F]">{t.createAccountSub}</p>
+          <h1 className="mt-4 text-[26px] font-bold text-[#111111]">{t.createAccount}</h1>
+          <p className="mt-1 text-sm text-[#666666]">{t.createAccountSub}</p>
 
           <div className="mt-6 space-y-4">
             <div>
-              <label htmlFor="ob-fullname" className="mb-1.5 block text-xs font-semibold text-[#3E4943]">
+              <label htmlFor="ob-fullname" className="mb-1.5 block text-xs font-semibold text-[#404040]">
                 {t.fullName}
               </label>
               <input
@@ -373,12 +373,12 @@ export function OnboardingFlow({
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 placeholder={t.fullNamePlaceholder}
-                className="min-h-12 w-full rounded-xl border border-[#E3E8E5] bg-[#F5F7F6] px-3.5 outline-none focus-visible:border-[#047857] focus-visible:bg-white"
+                className="min-h-12 w-full rounded-xl border border-[#E5E5E0] bg-[#F7F7F5] px-3.5 outline-none focus-visible:border-[#111111] focus-visible:bg-white"
               />
             </div>
 
             <div>
-              <label htmlFor="ob-username" className="mb-1.5 block text-xs font-semibold text-[#3E4943]">
+              <label htmlFor="ob-username" className="mb-1.5 block text-xs font-semibold text-[#404040]">
                 {t.username}
               </label>
               <input
@@ -391,12 +391,12 @@ export function OnboardingFlow({
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 placeholder={t.usernamePlaceholder}
-                className="min-h-12 w-full rounded-xl border border-[#E3E8E5] bg-[#F5F7F6] px-3.5 outline-none focus-visible:border-[#047857] focus-visible:bg-white"
+                className="min-h-12 w-full rounded-xl border border-[#E5E5E0] bg-[#F7F7F5] px-3.5 outline-none focus-visible:border-[#111111] focus-visible:bg-white"
               />
             </div>
 
             <div>
-              <label htmlFor="ob-password" className="mb-1.5 block text-xs font-semibold text-[#3E4943]">
+              <label htmlFor="ob-password" className="mb-1.5 block text-xs font-semibold text-[#404040]">
                 {t.password}
               </label>
               <div className="relative">
@@ -408,13 +408,13 @@ export function OnboardingFlow({
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder={t.passwordPlaceholder}
-                  className="min-h-12 w-full rounded-xl border border-[#E3E8E5] bg-[#F5F7F6] pl-3.5 pr-12 outline-none focus-visible:border-[#047857] focus-visible:bg-white"
+                  className="min-h-12 w-full rounded-xl border border-[#E5E5E0] bg-[#F7F7F5] pl-3.5 pr-12 outline-none focus-visible:border-[#111111] focus-visible:bg-white"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((s) => !s)}
                   aria-label={showPassword ? t.hidePasswordAria : t.showPasswordAria}
-                  className="absolute right-1.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-[#5A665F] hover:text-[#1C1B1B]"
+                  className="absolute right-1.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-[#666666] hover:text-[#111111]"
                 >
                   {showPassword ? (
                     <EyeOff className="h-4.5 w-4.5" aria-hidden="true" />
@@ -426,7 +426,7 @@ export function OnboardingFlow({
             </div>
 
             <div>
-              <label htmlFor="ob-confirm-password" className="mb-1.5 block text-xs font-semibold text-[#3E4943]">
+              <label htmlFor="ob-confirm-password" className="mb-1.5 block text-xs font-semibold text-[#404040]">
                 {t.confirmPassword}
               </label>
               <div className="relative">
@@ -438,13 +438,13 @@ export function OnboardingFlow({
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder={t.confirmPasswordPlaceholder}
-                  className="min-h-12 w-full rounded-xl border border-[#E3E8E5] bg-[#F5F7F6] pl-3.5 pr-12 outline-none focus-visible:border-[#047857] focus-visible:bg-white"
+                  className="min-h-12 w-full rounded-xl border border-[#E5E5E0] bg-[#F7F7F5] pl-3.5 pr-12 outline-none focus-visible:border-[#111111] focus-visible:bg-white"
                 />
                 <button
                   type="button"
                   onClick={() => setShowConfirmPassword((s) => !s)}
                   aria-label={showConfirmPassword ? t.hidePasswordAria : t.showPasswordAria}
-                  className="absolute right-1.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-[#5A665F] hover:text-[#1C1B1B]"
+                  className="absolute right-1.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-[#666666] hover:text-[#111111]"
                 >
                   {showConfirmPassword ? (
                     <EyeOff className="h-4.5 w-4.5" aria-hidden="true" />
@@ -455,12 +455,12 @@ export function OnboardingFlow({
               </div>
             </div>
 
-            <label className="flex items-start gap-2.5 pt-1 text-xs text-[#3E4943]">
+            <label className="flex items-start gap-2.5 pt-1 text-xs text-[#404040]">
               <input
                 type="checkbox"
                 checked={agreed}
                 onChange={(e) => setAgreed(e.target.checked)}
-                className="mt-0.5 h-4 w-4 rounded accent-[#047857]"
+                className="mt-0.5 h-4 w-4 rounded accent-[#111111]"
               />
               <span>{t.agreeTerms}</span>
             </label>
@@ -475,7 +475,7 @@ export function OnboardingFlow({
           <div className="mt-auto pt-6">
             <button
               type="submit"
-              className="min-h-13 w-full rounded-full bg-[#047857] text-base font-semibold text-white hover:bg-[#065F46]"
+              className="min-h-13 w-full rounded-full bg-[#111111] text-base font-semibold text-white hover:bg-[#222222]"
             >
               {t.continueBtn}
             </button>
@@ -490,19 +490,19 @@ export function OnboardingFlow({
             type="button"
             onClick={() => setStep('welcome')}
             aria-label={t.backAria}
-            className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-[#F5F7F6]"
+            className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-[#F7F7F5]"
           >
             <ArrowLeft className="h-5 w-5" aria-hidden="true" />
           </button>
 
           {!loginWithPin ? (
             <form onSubmit={handlePasswordLogin} className="flex flex-1 flex-col" noValidate>
-              <h1 className="mt-4 text-[26px] font-bold text-[#1C1B1B]">{t.logIn}</h1>
-              <p className="mt-1 text-sm text-[#5A665F]">{t.logInSub}</p>
+              <h1 className="mt-4 text-[26px] font-bold text-[#111111]">{t.logIn}</h1>
+              <p className="mt-1 text-sm text-[#666666]">{t.logInSub}</p>
 
               <div className="mt-6 space-y-4">
                 <div>
-                  <label htmlFor="login-username" className="mb-1.5 block text-xs font-semibold text-[#3E4943]">
+                  <label htmlFor="login-username" className="mb-1.5 block text-xs font-semibold text-[#404040]">
                     {t.username}
                   </label>
                   <input
@@ -515,12 +515,12 @@ export function OnboardingFlow({
                     value={loginUsername}
                     onChange={(e) => setLoginUsername(e.target.value)}
                     placeholder={t.usernamePlaceholder}
-                    className="min-h-12 w-full rounded-xl border border-[#E3E8E5] bg-[#F5F7F6] px-3.5 outline-none focus-visible:border-[#047857] focus-visible:bg-white"
+                    className="min-h-12 w-full rounded-xl border border-[#E5E5E0] bg-[#F7F7F5] px-3.5 outline-none focus-visible:border-[#111111] focus-visible:bg-white"
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="login-password" className="mb-1.5 block text-xs font-semibold text-[#3E4943]">
+                  <label htmlFor="login-password" className="mb-1.5 block text-xs font-semibold text-[#404040]">
                     {t.password}
                   </label>
                   <div className="relative">
@@ -532,13 +532,13 @@ export function OnboardingFlow({
                       value={loginPassword}
                       onChange={(e) => setLoginPassword(e.target.value)}
                       placeholder={t.passwordPlaceholder}
-                      className="min-h-12 w-full rounded-xl border border-[#E3E8E5] bg-[#F5F7F6] pl-3.5 pr-12 outline-none focus-visible:border-[#047857] focus-visible:bg-white"
+                      className="min-h-12 w-full rounded-xl border border-[#E5E5E0] bg-[#F7F7F5] pl-3.5 pr-12 outline-none focus-visible:border-[#111111] focus-visible:bg-white"
                     />
                     <button
                       type="button"
                       onClick={() => setShowLoginPassword((s) => !s)}
                       aria-label={showLoginPassword ? t.hidePasswordAria : t.showPasswordAria}
-                      className="absolute right-1.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-[#5A665F] hover:text-[#1C1B1B]"
+                      className="absolute right-1.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-[#666666] hover:text-[#111111]"
                     >
                       {showLoginPassword ? (
                         <EyeOff className="h-4.5 w-4.5" aria-hidden="true" />
@@ -559,7 +559,7 @@ export function OnboardingFlow({
               <div className="mt-auto space-y-3 pt-6">
                 <button
                   type="submit"
-                  className="min-h-13 w-full rounded-full bg-[#047857] text-base font-semibold text-white hover:bg-[#065F46]"
+                  className="min-h-13 w-full rounded-full bg-[#111111] text-base font-semibold text-white hover:bg-[#222222]"
                 >
                   {t.logIn}
                 </button>
@@ -570,7 +570,7 @@ export function OnboardingFlow({
                     setLoginPin('');
                     setLoginWithPin(true);
                   }}
-                  className="min-h-10 w-full text-xs font-semibold text-[#047857]"
+                  className="min-h-10 w-full text-xs font-semibold text-[#111111]"
                 >
                   {t.orLoginWithPin}
                 </button>
@@ -579,11 +579,11 @@ export function OnboardingFlow({
           ) : (
             <div className="flex flex-1 flex-col">
               <div className="mt-4 text-center">
-                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#E8F5EF] text-[#047857]">
+                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#FEF9C3] text-[#111111]">
                   <Lock className="h-6 w-6" aria-hidden="true" />
                 </div>
-                <h1 className="mt-3 text-2xl font-bold text-[#1C1B1B]">{t.logIn}</h1>
-                <p className="mt-1 text-sm text-[#5A665F]">
+                <h1 className="mt-3 text-2xl font-bold text-[#111111]">{t.logIn}</h1>
+                <p className="mt-1 text-sm text-[#666666]">
                   {existingUser?.username ? `@${existingUser.username}` : `PIN ${expectedLoginPin.length} digit`}
                 </p>
 
@@ -594,8 +594,8 @@ export function OnboardingFlow({
                       key={i}
                       className={`h-4 w-4 rounded-full border-2 transition-colors ${
                         i < loginPin.length
-                          ? 'border-[#047857] bg-[#047857]'
-                          : 'border-[#E3E8E5] bg-[#F5F7F6]'
+                          ? 'border-[#111111] bg-[#111111]'
+                          : 'border-[#E5E5E0] bg-[#F7F7F5]'
                       }`}
                     />
                   ))}
@@ -615,7 +615,7 @@ export function OnboardingFlow({
                       key={d}
                       type="button"
                       onClick={() => handlePinDigit(d, true)}
-                      className="flex h-14 items-center justify-center rounded-2xl bg-[#F5F7F6] text-xl font-bold text-[#1C1B1B] hover:bg-[#E8F5EF]"
+                      className="flex h-14 items-center justify-center rounded-2xl bg-[#F7F7F5] text-xl font-bold text-[#111111] hover:bg-[#FEF9C3]"
                     >
                       {d}
                     </button>
@@ -627,14 +627,14 @@ export function OnboardingFlow({
                       setError('');
                       setStep('signup');
                     }}
-                    className="flex h-14 items-center justify-center rounded-2xl text-xs font-semibold text-[#047857]"
+                    className="flex h-14 items-center justify-center rounded-2xl text-xs font-semibold text-[#111111]"
                   >
                     {t.resetBtn}
                   </button>
                   <button
                     type="button"
                     onClick={() => handlePinDigit('0', true)}
-                    className="flex h-14 items-center justify-center rounded-2xl bg-[#F5F7F6] text-xl font-bold text-[#1C1B1B] hover:bg-[#E8F5EF]"
+                    className="flex h-14 items-center justify-center rounded-2xl bg-[#F7F7F5] text-xl font-bold text-[#111111] hover:bg-[#FEF9C3]"
                   >
                     0
                   </button>
@@ -642,7 +642,7 @@ export function OnboardingFlow({
                     type="button"
                     onClick={() => handleBackspace(true)}
                     aria-label={t.deleteAria}
-                    className="flex h-14 items-center justify-center rounded-2xl bg-[#F5F7F6] text-[#1C1B1B] hover:bg-[#FEF3F2]"
+                    className="flex h-14 items-center justify-center rounded-2xl bg-[#F7F7F5] text-[#111111] hover:bg-[#FEF3F2]"
                   >
                     <Delete className="h-5 w-5" aria-hidden="true" />
                   </button>
@@ -654,7 +654,7 @@ export function OnboardingFlow({
                     setError('');
                     setLoginWithPin(false);
                   }}
-                  className="min-h-10 w-full text-xs font-semibold text-[#047857]"
+                  className="min-h-10 w-full text-xs font-semibold text-[#111111]"
                 >
                   {t.orLoginWithPassword}
                 </button>
@@ -671,14 +671,14 @@ export function OnboardingFlow({
             type="button"
             onClick={() => setStep('signup')}
             aria-label={t.backAria}
-            className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-[#F5F7F6]"
+            className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-[#F7F7F5]"
           >
             <ArrowLeft className="h-5 w-5" aria-hidden="true" />
           </button>
 
           <div className="mt-4 text-center">
-            <h1 className="text-2xl font-bold text-[#1C1B1B]">{t.createPinTitle}</h1>
-            <p className="mt-1 text-sm text-[#5A665F]">{t.createPinSub}</p>
+            <h1 className="text-2xl font-bold text-[#111111]">{t.createPinTitle}</h1>
+            <p className="mt-1 text-sm text-[#666666]">{t.createPinSub}</p>
 
             <div className="mt-8 flex justify-center gap-3.5">
               {[0, 1, 2, 3, 4, 5].map((i) => (
@@ -686,8 +686,8 @@ export function OnboardingFlow({
                   key={i}
                   className={`h-4 w-4 rounded-full border-2 transition-colors ${
                     i < pin.length
-                      ? 'border-[#047857] bg-[#047857]'
-                      : 'border-[#E3E8E5] bg-[#F5F7F6]'
+                      ? 'border-[#111111] bg-[#111111]'
+                      : 'border-[#E5E5E0] bg-[#F7F7F5]'
                   }`}
                 />
               ))}
@@ -700,7 +700,7 @@ export function OnboardingFlow({
                 key={d}
                 type="button"
                 onClick={() => handlePinDigit(d, false)}
-                className="flex h-14 items-center justify-center rounded-2xl bg-[#F5F7F6] text-xl font-bold text-[#1C1B1B] hover:bg-[#E8F5EF]"
+                className="flex h-14 items-center justify-center rounded-2xl bg-[#F7F7F5] text-xl font-bold text-[#111111] hover:bg-[#FEF9C3]"
               >
                 {d}
               </button>
@@ -709,7 +709,7 @@ export function OnboardingFlow({
             <button
               type="button"
               onClick={() => handlePinDigit('0', false)}
-              className="flex h-14 items-center justify-center rounded-2xl bg-[#F5F7F6] text-xl font-bold text-[#1C1B1B] hover:bg-[#E8F5EF]"
+              className="flex h-14 items-center justify-center rounded-2xl bg-[#F7F7F5] text-xl font-bold text-[#111111] hover:bg-[#FEF9C3]"
             >
               0
             </button>
@@ -717,7 +717,7 @@ export function OnboardingFlow({
               type="button"
               onClick={() => handleBackspace(false)}
               aria-label={t.deleteAria}
-              className="flex h-14 items-center justify-center rounded-2xl bg-[#F5F7F6] text-[#1C1B1B]"
+              className="flex h-14 items-center justify-center rounded-2xl bg-[#F7F7F5] text-[#111111]"
             >
               <Delete className="h-5 w-5" aria-hidden="true" />
             </button>
@@ -728,42 +728,42 @@ export function OnboardingFlow({
       {/* STEP 5: YOU'RE ALL SET! */}
       {step === 'allset' && (
         <div className="flex flex-1 flex-col pt-8 text-center">
-          <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-[#047857] text-white">
+          <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-[#111111] text-white">
             <Check className="h-10 w-10" aria-hidden="true" />
           </div>
-          <h1 className="mt-5 text-[28px] font-bold text-[#1C1B1B]">{t.allSetTitle}</h1>
-          <p className="mt-2 text-sm text-[#5A665F]">{t.allSetSub}</p>
+          <h1 className="mt-5 text-[28px] font-bold text-[#111111]">{t.allSetTitle}</h1>
+          <p className="mt-2 text-sm text-[#666666]">{t.allSetSub}</p>
 
-          <div className="mt-6 divide-y divide-[#E3E8E5] rounded-2xl border border-[#E3E8E5] bg-white text-left text-sm">
+          <div className="mt-6 divide-y divide-[#E5E5E0] rounded-2xl border border-[#E5E5E0] bg-white text-left text-sm">
             <div className="flex items-center justify-between px-4 py-3">
-              <span className="text-[#5A665F]">{t.fullName}</span>
-              <span className="font-semibold text-[#1C1B1B]">
+              <span className="text-[#666666]">{t.fullName}</span>
+              <span className="font-semibold text-[#111111]">
                 {fullName.trim() || 'Asep Joko'}
               </span>
             </div>
             <div className="flex items-center justify-between px-4 py-3">
-              <span className="text-[#5A665F]">{t.username}</span>
-              <span className="font-semibold text-[#1C1B1B]">
+              <span className="text-[#666666]">{t.username}</span>
+              <span className="font-semibold text-[#111111]">
                 @{username.trim() || 'asepjoko123'}
               </span>
             </div>
             <div className="flex items-center justify-between px-4 py-3">
-              <span className="text-[#5A665F]">{t.security}</span>
-              <span className="font-semibold text-[#047857]">✓ PIN</span>
+              <span className="text-[#666666]">{t.security}</span>
+              <span className="font-semibold text-[#111111]">✓ PIN</span>
             </div>
             <div className="flex items-center justify-between px-4 py-3">
-              <span className="text-[#5A665F]">{t.notifications}</span>
-              <span className="font-semibold text-[#047857]">✓ {t.notifOn}</span>
+              <span className="text-[#666666]">{t.notifications}</span>
+              <span className="font-semibold text-[#111111]">✓ {t.notifOn}</span>
             </div>
           </div>
 
-          <div className="mt-4 flex items-start gap-3 rounded-2xl bg-[#E8F5EF] p-4 text-left">
-            <Sparkles className="mt-0.5 h-5 w-5 shrink-0 text-[#047857]" aria-hidden="true" />
+          <div className="mt-4 flex items-start gap-3 rounded-2xl bg-[#FEF9C3] p-4 text-left">
+            <Sparkles className="mt-0.5 h-5 w-5 shrink-0 text-[#111111]" aria-hidden="true" />
             <div>
-              <p className="text-sm font-bold text-[#047857]">
+              <p className="text-sm font-bold text-[#111111]">
                 {t.allSetTipTitle}
               </p>
-              <p className="mt-0.5 text-xs text-[#3E4943]">
+              <p className="mt-0.5 text-xs text-[#404040]">
                 {t.allSetTipSub}
               </p>
             </div>
@@ -773,7 +773,7 @@ export function OnboardingFlow({
             <button
               type="button"
               onClick={finishAllSet}
-              className="min-h-13 w-full rounded-full bg-[#047857] text-base font-semibold text-white hover:bg-[#065F46]"
+              className="min-h-13 w-full rounded-full bg-[#111111] text-base font-semibold text-white hover:bg-[#222222]"
             >
               {t.goToHome}
             </button>

@@ -123,11 +123,11 @@ export function FamilyModal({
     <dialog
       ref={dialogRef}
       aria-labelledby="family-modal-title"
-      className="m-auto w-[min(100%-1.5rem,28rem)] rounded-3xl border border-[#E3E8E5] bg-white p-0 text-[#1C1B1B]"
+      className="m-auto w-[min(100%-1.5rem,28rem)] rounded-3xl border border-[#E5E5E0] bg-white p-0 text-[#111111]"
     >
-      <div className="flex items-center justify-between border-b border-[#E3E8E5] px-5 py-4">
+      <div className="flex items-center justify-between border-b border-[#E5E5E0] px-5 py-4">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#E8F5EF] text-[#047857]">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#FEF9C3] text-[#111111]">
             <Users className="h-5 w-5" aria-hidden="true" />
           </div>
           <h1 id="family-modal-title" className="text-lg font-bold">
@@ -138,7 +138,7 @@ export function FamilyModal({
           type="button"
           onClick={() => dialogRef.current?.close()}
           aria-label="Tutup dialog"
-          className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-[#F5F7F6]"
+          className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-[#F7F7F5]"
         >
           <X className="h-5 w-5" aria-hidden="true" />
         </button>
@@ -148,29 +148,29 @@ export function FamilyModal({
         {profile ? (
           <>
             {/* Profile & Family ID Card */}
-            <div className="rounded-2xl border border-[#E3E8E5] bg-[#F5F7F6] p-4">
+            <div className="rounded-2xl border border-[#E5E5E0] bg-[#F7F7F5] p-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-xs font-medium text-[#5A665F]">Masuk sebagai</p>
+                  <p className="text-xs font-medium text-[#666666]">Masuk sebagai</p>
                   <p className="text-base font-bold">{profile.displayName}</p>
                 </div>
-                <span className="rounded-full bg-[#E8F5EF] px-3 py-1 text-xs font-semibold text-[#047857]">
+                <span className="rounded-full bg-[#FEF9C3] px-3 py-1 text-xs font-semibold text-[#111111]">
                   {profile.familyId.startsWith('local-') ? 'Mode Offline' : 'Cloud Sync Aktif'}
                 </span>
               </div>
 
-              <div className="mt-4 rounded-xl border border-[#E3E8E5] bg-white p-3">
-                <p className="text-xs font-medium text-[#5A665F]">
+              <div className="mt-4 rounded-xl border border-[#E5E5E0] bg-white p-3">
+                <p className="text-xs font-medium text-[#666666]">
                   Family ID (Bagikan ke Suami / Istri)
                 </p>
                 <div className="mt-1 flex items-center justify-between gap-2">
-                  <span className="font-mono text-lg font-extrabold tracking-wider text-[#047857]">
+                  <span className="font-mono text-lg font-extrabold tracking-wider text-[#111111]">
                     {profile.familyCode}
                   </span>
                   <button
                     type="button"
                     onClick={handleCopy}
-                    className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-[#E8F5EF] px-3 text-xs font-semibold text-[#047857]"
+                    className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-[#FEF9C3] px-3 text-xs font-semibold text-[#111111]"
                   >
                     {copied ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : <Copy className="h-3.5 w-3.5" aria-hidden="true" />}
                     {copied ? 'Tersalin' : 'Salin'}
@@ -180,14 +180,14 @@ export function FamilyModal({
 
               {profile.members.length > 0 && (
                 <div className="mt-3">
-                  <p className="text-xs font-medium text-[#5A665F]">
+                  <p className="text-xs font-medium text-[#666666]">
                     Anggota Keluarga ({profile.members.length})
                   </p>
                   <div className="mt-1.5 flex flex-wrap gap-1.5">
                     {profile.members.map((m) => (
                       <span
                         key={m.id}
-                        className="rounded-full border border-[#E3E8E5] bg-white px-2.5 py-1 text-xs font-medium"
+                        className="rounded-full border border-[#E5E5E0] bg-white px-2.5 py-1 text-xs font-medium"
                       >
                         {m.name}
                       </span>
@@ -199,7 +199,7 @@ export function FamilyModal({
 
             {/* Join Existing Family */}
             <form onSubmit={handleJoinSubmit} className="space-y-2">
-              <label htmlFor="join-code" className="block text-xs font-semibold text-[#3E4943]">
+              <label htmlFor="join-code" className="block text-xs font-semibold text-[#404040]">
                 Gabung ke Family ID Pasangan
               </label>
               <div className="flex gap-2">
@@ -209,12 +209,12 @@ export function FamilyModal({
                   value={joinCode}
                   onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
                   placeholder="Misal: FAM-8821"
-                  className="min-h-11 flex-1 rounded-xl border border-[#E3E8E5] bg-[#F5F7F6] px-3 uppercase outline-none focus-visible:border-[#047857]"
+                  className="min-h-11 flex-1 rounded-xl border border-[#E5E5E0] bg-[#F7F7F5] px-3 uppercase outline-none focus-visible:border-[#111111]"
                 />
                 <button
                   type="submit"
                   disabled={busy}
-                  className="min-h-11 rounded-full bg-[#047857] px-4 text-xs font-semibold text-white hover:bg-[#065F46]"
+                  className="min-h-11 rounded-full bg-[#111111] px-4 text-xs font-semibold text-white hover:bg-[#222222]"
                 >
                   Gabung
                 </button>
@@ -227,7 +227,7 @@ export function FamilyModal({
                   type="button"
                   onClick={onSyncNow}
                   disabled={syncing}
-                  className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[#E3E8E5] px-4 text-xs font-semibold text-[#3E4943]"
+                  className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[#E5E5E0] px-4 text-xs font-semibold text-[#404040]"
                 >
                   <RefreshCw className={`h-3.5 w-3.5 ${syncing ? 'animate-spin' : ''}`} aria-hidden="true" />
                   Sinkronkan
@@ -246,12 +246,12 @@ export function FamilyModal({
         ) : (
           <>
             {cloudConfigured && (
-              <div className="grid grid-cols-2 gap-1 rounded-full bg-[#F5F7F6] p-1">
+              <div className="grid grid-cols-2 gap-1 rounded-full bg-[#F7F7F5] p-1">
                 <button
                   type="button"
                   onClick={() => setAuthMode('signup')}
                   className={`min-h-10 rounded-full text-xs font-semibold ${
-                    authMode === 'signup' ? 'bg-[#047857] text-white' : 'text-[#5A665F]'
+                    authMode === 'signup' ? 'bg-[#111111] text-white' : 'text-[#666666]'
                   }`}
                 >
                   Daftar Baru
@@ -260,7 +260,7 @@ export function FamilyModal({
                   type="button"
                   onClick={() => setAuthMode('signin')}
                   className={`min-h-10 rounded-full text-xs font-semibold ${
-                    authMode === 'signin' ? 'bg-[#047857] text-white' : 'text-[#5A665F]'
+                    authMode === 'signin' ? 'bg-[#111111] text-white' : 'text-[#666666]'
                   }`}
                 >
                   Masuk
@@ -271,7 +271,7 @@ export function FamilyModal({
             <form onSubmit={handleAuthSubmit} className="space-y-3" noValidate>
               {(!cloudConfigured || authMode === 'signup') && (
                 <div>
-                  <label htmlFor="acc-name" className="mb-1 block text-xs font-semibold text-[#3E4943]">
+                  <label htmlFor="acc-name" className="mb-1 block text-xs font-semibold text-[#404040]">
                     Nama Panggilan (untuk label pencatat)
                   </label>
                   <input
@@ -281,7 +281,7 @@ export function FamilyModal({
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="Misal: Andi (Suami) / Siti (Istri)"
-                    className="min-h-12 w-full rounded-xl border border-[#E3E8E5] bg-[#F5F7F6] px-3 outline-none focus-visible:border-[#047857]"
+                    className="min-h-12 w-full rounded-xl border border-[#E5E5E0] bg-[#F7F7F5] px-3 outline-none focus-visible:border-[#111111]"
                   />
                 </div>
               )}
@@ -289,7 +289,7 @@ export function FamilyModal({
               {cloudConfigured && (
                 <>
                   <div>
-                    <label htmlFor="acc-email" className="mb-1 block text-xs font-semibold text-[#3E4943]">
+                    <label htmlFor="acc-email" className="mb-1 block text-xs font-semibold text-[#404040]">
                       Email
                     </label>
                     <input
@@ -299,11 +299,11 @@ export function FamilyModal({
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="nama@email.com"
-                      className="min-h-12 w-full rounded-xl border border-[#E3E8E5] bg-[#F5F7F6] px-3 outline-none focus-visible:border-[#047857]"
+                      className="min-h-12 w-full rounded-xl border border-[#E5E5E0] bg-[#F7F7F5] px-3 outline-none focus-visible:border-[#111111]"
                     />
                   </div>
                   <div>
-                    <label htmlFor="acc-pass" className="mb-1 block text-xs font-semibold text-[#3E4943]">
+                    <label htmlFor="acc-pass" className="mb-1 block text-xs font-semibold text-[#404040]">
                       Password
                     </label>
                     <input
@@ -313,7 +313,7 @@ export function FamilyModal({
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="Minimal 6 karakter"
-                      className="min-h-12 w-full rounded-xl border border-[#E3E8E5] bg-[#F5F7F6] px-3 outline-none focus-visible:border-[#047857]"
+                      className="min-h-12 w-full rounded-xl border border-[#E5E5E0] bg-[#F7F7F5] px-3 outline-none focus-visible:border-[#111111]"
                     />
                   </div>
                 </>
@@ -322,7 +322,7 @@ export function FamilyModal({
               <button
                 type="submit"
                 disabled={busy}
-                className="min-h-12 w-full rounded-full bg-[#047857] px-4 font-semibold text-white hover:bg-[#065F46]"
+                className="min-h-12 w-full rounded-full bg-[#111111] px-4 font-semibold text-white hover:bg-[#222222]"
               >
                 {!cloudConfigured
                   ? 'Buat Profil & Family ID'
@@ -341,11 +341,11 @@ export function FamilyModal({
         )}
 
         {/* Supabase Cloud Sync Setup Toggle */}
-        <div className="border-t border-[#E3E8E5] pt-3">
+        <div className="border-t border-[#E5E5E0] pt-3">
           <button
             type="button"
             onClick={() => setShowCloudSetup((s) => !s)}
-            className="text-xs font-semibold text-[#047857]"
+            className="text-xs font-semibold text-[#111111]"
           >
             {showCloudSetup
               ? 'Tutup Pengaturan Cloud Sync (Supabase)'
@@ -355,8 +355,8 @@ export function FamilyModal({
           </button>
 
           {showCloudSetup && (
-            <div className="mt-3 space-y-2.5 rounded-2xl border border-[#E3E8E5] bg-[#F5F7F6] p-3 text-xs">
-              <p className="text-[#5A665F]">
+            <div className="mt-3 space-y-2.5 rounded-2xl border border-[#E5E5E0] bg-[#F7F7F5] p-3 text-xs">
+              <p className="text-[#666666]">
                 Masukkan <strong>Project URL</strong> & <strong>Anon Key</strong> dari dashboard Supabase gratis Anda untuk sinkronisasi real-time antar HP.
               </p>
               <input
@@ -365,7 +365,7 @@ export function FamilyModal({
                 value={sbUrl}
                 onChange={(e) => setSbUrl(e.target.value)}
                 placeholder="https://xxxxx.supabase.co"
-                className="min-h-10 w-full rounded-xl border border-[#E3E8E5] bg-white px-3 outline-none focus-visible:border-[#047857]"
+                className="min-h-10 w-full rounded-xl border border-[#E5E5E0] bg-white px-3 outline-none focus-visible:border-[#111111]"
               />
               <input
                 type="text"
@@ -373,7 +373,7 @@ export function FamilyModal({
                 value={sbKey}
                 onChange={(e) => setSbKey(e.target.value)}
                 placeholder="eyJhbGciOi..."
-                className="min-h-10 w-full rounded-xl border border-[#E3E8E5] bg-white px-3 outline-none focus-visible:border-[#047857]"
+                className="min-h-10 w-full rounded-xl border border-[#E5E5E0] bg-white px-3 outline-none focus-visible:border-[#111111]"
               />
               <button
                 type="button"
@@ -381,7 +381,7 @@ export function FamilyModal({
                   onConfigureSupabase(sbUrl, sbKey);
                   setShowCloudSetup(false);
                 }}
-                className="min-h-10 w-full rounded-full bg-[#047857] font-semibold text-white"
+                className="min-h-10 w-full rounded-full bg-[#111111] font-semibold text-white"
               >
                 Simpan Konfigurasi Cloud
               </button>

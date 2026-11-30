@@ -1,9 +1,9 @@
 interface TallyoLogoProps {
   className?: string;
-  variant?: 'emerald' | 'glass';
+  variant?: 'dark' | 'glass';
 }
 
-export function TallyoLogo({ className = 'h-10 w-10', variant = 'emerald' }: TallyoLogoProps) {
+export function TallyoLogo({ className = 'h-10 w-10', variant = 'dark' }: TallyoLogoProps) {
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
@@ -13,24 +13,24 @@ export function TallyoLogo({ className = 'h-10 w-10', variant = 'emerald' }: Tal
     >
       <defs>
         <linearGradient id="tallyo-bg" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#059669" />
-          <stop offset="52%" stopColor="#047857" />
-          <stop offset="100%" stopColor="#065F46" />
+          <stop offset="0%" stopColor="#262626" />
+          <stop offset="52%" stopColor="#111111" />
+          <stop offset="100%" stopColor="#050505" />
         </linearGradient>
         <linearGradient id="tallyo-card-back" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#D1FAE5" />
-          <stop offset="100%" stopColor="#A7F3D0" />
+          <stop offset="0%" stopColor="#FEF08A" />
+          <stop offset="100%" stopColor="#FACC15" />
         </linearGradient>
         <linearGradient id="tallyo-gold" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#F5CA3D" />
-          <stop offset="100%" stopColor="#DEB223" />
+          <stop offset="0%" stopColor="#FDE047" />
+          <stop offset="100%" stopColor="#EAB308" />
         </linearGradient>
       </defs>
 
-      {variant === 'emerald' ? (
+      {variant === 'dark' ? (
         <rect width="1024" height="1024" rx="256" fill="url(#tallyo-bg)" />
       ) : (
-        <rect width="1024" height="1024" rx="256" fill="#FFFFFF" fillOpacity="0.16" />
+        <rect width="1024" height="1024" rx="256" fill="#FFFFFF" fillOpacity="0.14" />
       )}
 
       <rect
@@ -55,11 +55,11 @@ export function TallyoLogo({ className = 'h-10 w-10', variant = 'emerald' }: Tal
         y1="274"
         x2="640"
         y2="274"
-        stroke="#E8F5EF"
+        stroke="#F5F5F0"
         strokeWidth="12"
         strokeLinecap="round"
       />
-      <rect x="654" y="300" width="96" height="72" rx="36" fill="#047857" opacity="0.12" />
+      <rect x="654" y="300" width="96" height="72" rx="36" fill="#111111" opacity="0.08" />
       <circle cx="702" cy="336" r="34" fill="url(#tallyo-gold)" />
     </svg>
   );

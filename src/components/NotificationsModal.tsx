@@ -95,13 +95,13 @@ export function NotificationsModal({
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-4 sm:items-center">
       <div className="w-full max-w-lg rounded-3xl bg-white p-5">
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-bold text-[#1C1B1B]">{t.notificationsTitle}</h2>
+          <h2 className="text-lg font-bold text-[#111111]">{t.notificationsTitle}</h2>
           <div className="flex items-center gap-2">
             {notificationsEnabled && items.length > 0 && (
               <button
                 type="button"
                 onClick={onMarkRead}
-                className="rounded-full bg-[#E8F5EF] px-3 py-1 text-xs font-semibold text-[#047857]"
+                className="rounded-full bg-[#FEF9C3] px-3 py-1 text-xs font-semibold text-[#111111]"
               >
                 {t.markAllRead}
               </button>
@@ -110,7 +110,7 @@ export function NotificationsModal({
               type="button"
               onClick={onClose}
               aria-label={t.closeAria}
-              className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-[#F5F7F6]"
+              className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-[#F7F7F5]"
             >
               <X className="h-5 w-5" aria-hidden="true" />
             </button>
@@ -118,16 +118,16 @@ export function NotificationsModal({
         </div>
 
         {!notificationsEnabled ? (
-          <div className="mt-4 rounded-2xl border border-[#E3E8E5] bg-[#F5F7F6] p-4 text-center">
-            <BellOff className="mx-auto h-7 w-7 text-[#5A665F]" aria-hidden="true" />
-            <p className="mt-2 text-xs text-[#5A665F]">{t.notificationsDisabledSub}</p>
+          <div className="mt-4 rounded-2xl border border-[#E5E5E0] bg-[#F7F7F5] p-4 text-center">
+            <BellOff className="mx-auto h-7 w-7 text-[#666666]" aria-hidden="true" />
+            <p className="mt-2 text-xs text-[#666666]">{t.notificationsDisabledSub}</p>
             <button
               type="button"
               onClick={() => {
                 onClose();
                 onGoProfile();
               }}
-              className="mt-3 rounded-full bg-[#047857] px-4 py-2 text-xs font-semibold text-white"
+              className="mt-3 rounded-full bg-[#111111] px-4 py-2 text-xs font-semibold text-white"
             >
               {t.tabProfile}
             </button>
@@ -145,16 +145,16 @@ export function NotificationsModal({
                 item.kind === 'danger'
                   ? 'border-[#C4271B]/30 bg-[#FEF3F2] text-[#C4271B]'
                   : item.kind === 'warning'
-                    ? 'border-[#DEB223]/50 bg-[#FCF4DA] text-[#CC6F2C]'
+                    ? 'border-[#FACC15]/50 bg-[#FEF9C3] text-[#CC6F2C]'
                     : item.kind === 'success'
-                      ? 'border-[#047857]/30 bg-[#E8F5EF] text-[#047857]'
-                      : 'border-[#E3E8E5] bg-[#F5F7F6] text-[#047857]';
+                      ? 'border-[#111111]/30 bg-[#FEF9C3] text-[#111111]'
+                      : 'border-[#E5E5E0] bg-[#F7F7F5] text-[#111111]';
               return (
                 <div key={item.id} className={`flex items-start gap-3 rounded-2xl border p-3.5 ${tone}`}>
                   <Icon className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
                   <div className="min-w-0">
-                    <p className="text-sm font-bold text-[#1C1B1B]">{item.title}</p>
-                    <p className="mt-0.5 text-xs text-[#3E4943]">{item.body}</p>
+                    <p className="text-sm font-bold text-[#111111]">{item.title}</p>
+                    <p className="mt-0.5 text-xs text-[#404040]">{item.body}</p>
                   </div>
                 </div>
               );
@@ -168,7 +168,7 @@ export function NotificationsModal({
             onMarkRead();
             onClose();
           }}
-          className="mt-4 flex min-h-11 w-full items-center justify-center gap-1.5 rounded-full bg-[#047857] text-sm font-semibold text-white"
+          className="mt-4 flex min-h-11 w-full items-center justify-center gap-1.5 rounded-full bg-[#111111] text-sm font-semibold text-white"
         >
           <Check className="h-4 w-4" aria-hidden="true" />
           {t.doneBtn}

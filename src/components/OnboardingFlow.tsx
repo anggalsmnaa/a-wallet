@@ -32,15 +32,21 @@ export function OnboardingFlow({
 }: OnboardingFlowProps) {
   const t = useT(language);
 
+  const initialUsername =
+    existingUser?.username && existingUser.username !== 'guest' ? existingUser.username : '';
+  const initialFullName =
+    existingUser?.username && existingUser.username !== 'guest' ? existingUser.fullName : '';
+
   const [step, setStep] = useState<Step>('language');
-  const [username, setUsername] = useState(existingUser?.username ?? '');
+  const [fullName, setFullName] = useState(initialFullName);
+  const [username, setUsername] = useState(initialUsername);
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   // Login state
-  const [loginUsername, setLoginUsername] = useState(existingUser?.username ?? '');
+  const [loginUsername, setLoginUsername] = useState(initialUsername);
   const [loginPassword, setLoginPassword] = useState('');
   const [showLoginPassword, setShowLoginPassword] = useState(false);
   const [loginWithPin, setLoginWithPin] = useState(false);
@@ -52,9 +58,15 @@ export function OnboardingFlow({
   const [biometricsEnabled, setBiometricsEnabled] = useState(false);
   const [error, setError] = useState('');
 
+  const expectedLoginPin = existingUser?.pin || '123456';
+
   const handleSignupNext = (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    if (!fullName.trim()) {
+      setError(t.errNameRequired);
+      return;
+    }
     const cleanUser = username.trim();
     if (cleanUser.length < 3 || /\s/.test(cleanUser)) {
       setError(t.errUsernameInvalid);
@@ -112,18 +124,17 @@ export function OnboardingFlow({
   const handlePinDigit = (digit: string, isLogin = false) => {
     setError('');
     if (isLogin) {
-      if (loginPin.length >= 4) return;
+      if (loginPin.length >= expectedLoginPin.length) return;
       const next = loginPin + digit;
       setLoginPin(next);
-      if (next.length === 4) {
-        const expectedPin = existingUser?.pin || '1234';
-        if (next === expectedPin) {
-          const fallbackUser = existingUser?.username || 'asepjoko1234';
+      if (next.length === expectedLoginPin.length) {
+        if (next === expectedLoginPin) {
+          const fallbackUser = existingUser?.username || 'asepjoko123';
           onComplete({
             username: fallbackUser,
             password: existingUser?.password,
             fullName: existingUser?.fullName || fallbackUser,
-            pin: expectedPin,
+            pin: expectedLoginPin,
             biometricsEnabled: existingUser?.biometricsEnabled ?? true,
             notificationsEnabled: true,
           });
@@ -141,10 +152,10 @@ export function OnboardingFlow({
       return;
     }
 
-    if (pin.length >= 4) return;
+    if (pin.length >= 6) return;
     const next = pin + digit;
     setPin(next);
-    if (next.length === 4) {
+    if (next.length === 6) {
       setTimeout(() => setStep('biometrics'), 180);
     }
   };
@@ -155,12 +166,12 @@ export function OnboardingFlow({
   };
 
   const finishAllSet = () => {
-    const cleanUser = username.trim() || 'asepjoko1234';
+    const cleanUser = username.trim() || 'asepjoko123';
     onComplete({
       username: cleanUser,
       password: password || undefined,
-      fullName: cleanUser,
-      pin: pin || '1234',
+      fullName: fullName.trim() || cleanUser,
+      pin: pin || '123456',
       biometricsEnabled,
       notificationsEnabled: true,
     });
@@ -321,6 +332,22 @@ export function OnboardingFlow({
           <p className="mt-1 text-sm text-[#5A665F]">{t.createAccountSub}</p>
 
           <div className="mt-6 space-y-4">
+            <div>
+              <label htmlFor="ob-fullname" className="mb-1.5 block text-xs font-semibold text-[#3E4943]">
+                {t.fullName}
+              </label>
+              <input
+                id="ob-fullname"
+                type="text"
+                autoComplete="name"
+                required
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+                placeholder={t.fullNamePlaceholder}
+                className="min-h-12 w-full rounded-xl border border-[#E3E8E5] bg-[#F5F7F6] px-3.5 outline-none focus-visible:border-[#047857] focus-visible:bg-white"
+              />
+            </div>
+
             <div>
               <label htmlFor="ob-username" className="mb-1.5 block text-xs font-semibold text-[#3E4943]">
                 {t.username}
@@ -528,12 +555,12 @@ export function OnboardingFlow({
                 </div>
                 <h1 className="mt-3 text-2xl font-bold text-[#1C1B1B]">{t.logIn}</h1>
                 <p className="mt-1 text-sm text-[#5A665F]">
-                  {existingUser?.username ? `@${existingUser.username}` : 'PIN 4 digit'}
+                  {existingUser?.username ? `@${existingUser.username}` : `PIN ${expectedLoginPin.length} digit`}
                 </p>
 
-                {/* 4 PIN dots */}
-                <div className="mt-6 flex justify-center gap-4">
-                  {[0, 1, 2, 3].map((i) => (
+                {/* PIN dots */}
+                <div className="mt-6 flex justify-center gap-3.5">
+                  {Array.from({ length: expectedLoginPin.length }, (_, i) => (
                     <span
                       key={i}
                       className={`h-4 w-4 rounded-full border-2 transition-colors ${
@@ -608,7 +635,7 @@ export function OnboardingFlow({
         </div>
       )}
 
-      {/* STEP 4: CREATE 4-DIGIT PIN */}
+      {/* STEP 4: CREATE 6-DIGIT PIN */}
       {step === 'pin' && (
         <div className="flex flex-1 flex-col pt-2">
           <button
@@ -624,8 +651,8 @@ export function OnboardingFlow({
             <h1 className="text-2xl font-bold text-[#1C1B1B]">{t.createPinTitle}</h1>
             <p className="mt-1 text-sm text-[#5A665F]">{t.createPinSub}</p>
 
-            <div className="mt-8 flex justify-center gap-4">
-              {[0, 1, 2, 3].map((i) => (
+            <div className="mt-8 flex justify-center gap-3.5">
+              {[0, 1, 2, 3, 4, 5].map((i) => (
                 <span
                   key={i}
                   className={`h-4 w-4 rounded-full border-2 transition-colors ${
@@ -743,9 +770,15 @@ export function OnboardingFlow({
 
           <div className="mt-6 divide-y divide-[#E3E8E5] rounded-2xl border border-[#E3E8E5] bg-white text-left text-sm">
             <div className="flex items-center justify-between px-4 py-3">
+              <span className="text-[#5A665F]">{t.fullName}</span>
+              <span className="font-semibold text-[#1C1B1B]">
+                {fullName.trim() || 'Asep Joko'}
+              </span>
+            </div>
+            <div className="flex items-center justify-between px-4 py-3">
               <span className="text-[#5A665F]">{t.username}</span>
               <span className="font-semibold text-[#1C1B1B]">
-                @{username.trim() || 'asepjoko1234'}
+                @{username.trim() || 'asepjoko123'}
               </span>
             </div>
             <div className="flex items-center justify-between px-4 py-3">

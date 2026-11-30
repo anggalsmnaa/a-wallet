@@ -99,14 +99,14 @@ export function ProfileScreen({
                 type="submit"
                 className="min-h-10 flex-1 rounded-full bg-[#047857] text-xs font-semibold text-white"
               >
-                {t.isId ? 'Simpan' : 'Save'}
+                {t.saveBtn}
               </button>
               <button
                 type="button"
                 onClick={() => setEditing(false)}
                 className="min-h-10 flex-1 rounded-full border border-[#E3E8E5] text-xs font-semibold text-[#5A665F]"
               >
-                {t.isId ? 'Batal' : 'Cancel'}
+                {t.cancelBtn}
               </button>
             </div>
           </form>
@@ -117,7 +117,7 @@ export function ProfileScreen({
                 {initials}
               </div>
               <div>
-                <p className="font-bold text-[#1C1B1B]">{user?.fullName || 'Guest'}</p>
+                <p className="font-bold text-[#1C1B1B]">{user?.fullName || t.guestName}</p>
                 <p className="text-xs text-[#5A665F]">{user?.phone || '+62 812 3456 7890'}</p>
               </div>
             </div>
@@ -130,7 +130,7 @@ export function ProfileScreen({
               }}
               className="rounded-full bg-[#E8F5EF] px-3.5 py-1.5 text-xs font-semibold text-[#047857]"
             >
-              Edit
+              {t.editBtn}
             </button>
           </div>
         )}
@@ -139,17 +139,17 @@ export function ProfileScreen({
       {/* 3 Stats Row (Penty) */}
       <section className="grid grid-cols-3 gap-2.5 text-center">
         <div className="rounded-2xl border border-[#E3E8E5] bg-[#F5F7F6] p-3">
-          <p className="text-[11px] text-[#5A665F]">{t.isId ? 'Sejak' : 'Member since'}</p>
+          <p className="text-[11px] text-[#5A665F]">{t.memberSinceLabel}</p>
           <p className="mt-1 text-xs font-bold text-[#1C1B1B]">{user?.memberSince || 'Nov 2026'}</p>
         </div>
         <div className="rounded-2xl border border-[#E3E8E5] bg-[#F5F7F6] p-3">
-          <p className="text-[11px] text-[#5A665F]">{t.isId ? 'Transaksi' : 'Transactions'}</p>
+          <p className="text-[11px] text-[#5A665F]">{t.transactionsLabel}</p>
           <p className="mt-1 text-xs font-bold tabular-nums text-[#1C1B1B]">{transactionCount}</p>
         </div>
         <div className="rounded-2xl border border-[#E3E8E5] bg-[#F5F7F6] p-3">
           <p className="text-[11px] text-[#5A665F]">{t.tabGoals}</p>
           <p className="mt-1 text-xs font-bold tabular-nums text-[#1C1B1B]">
-            {goalCount} {t.isId ? 'aktif' : 'active'}
+            {goalCount} {t.activeWord}
           </p>
         </div>
       </section>

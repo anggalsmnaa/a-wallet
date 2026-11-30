@@ -10,6 +10,11 @@ import type {
 } from '../types/penty';
 import { getTodayISO, getMonthKey } from '../utils/format';
 import { generateFamilyCode } from '../lib/supabase';
+import {
+  getDefaultCurrencyForLanguage,
+  getDefaultMonthlyBudget,
+  LOCALE_MAP,
+} from '../i18n/translations';
 
 const STORAGE_KEY = 'a-wallet:penty:v1';
 
@@ -23,6 +28,14 @@ export const PENTY_CATEGORIES: PentyCategory[] = [
   { id: 'income', name: 'Income', nameId: 'Pemasukan / Gaji', type: 'income', icon: 'trending-up', color: '#047857' },
   { id: 'other', name: 'Other', nameId: 'Lainnya', type: 'both', icon: 'package', color: '#5A665F' },
 ];
+
+function buildCategoriesForCurrency(currency: AppCurrency): PentyCategory[] {
+  const ratio = getDefaultMonthlyBudget(currency) / 5_000_000;
+  return PENTY_CATEGORIES.map((cat) => ({
+    ...cat,
+    monthlyBudget: cat.monthlyBudget ? Math.max(1, Math.round(cat.monthlyBudget * ratio)) : undefined,
+  }));
+}
 
 const INITIAL_STATE: PentyState = {
   onboardingDone: false,
@@ -41,17 +54,150 @@ function loadState(): PentyState {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return INITIAL_STATE;
     const parsed = JSON.parse(raw) as Partial<PentyState>;
+    const language = parsed.language ?? INITIAL_STATE.language;
+    const currency = parsed.currency ?? getDefaultCurrencyForLanguage(language);
+    const transactions = Array.isArray(parsed.transactions) ? parsed.transactions : [];
+    const goals = Array.isArray(parsed.goals) ? parsed.goals : [];
+
+    let monthlyBudget = parsed.monthlyBudget ?? getDefaultMonthlyBudget(currency);
+    let categories =
+      Array.isArray(parsed.categories) && parsed.categories.length > 0
+        ? parsed.categories
+        : buildCategoriesForCurrency(currency);
+
+    // Self-heal old saved state where non-IDR currency still had IDR 5,000,000 default budget
+    if (transactions.length === 0 && currency !== 'IDR' && monthlyBudget === 5_000_000) {
+      monthlyBudget = getDefaultMonthlyBudget(currency);
+      categories = buildCategoriesForCurrency(currency);
+    }
+
     return {
       ...INITIAL_STATE,
       ...parsed,
-      categories: Array.isArray(parsed.categories) && parsed.categories.length > 0 ? parsed.categories : PENTY_CATEGORIES,
-      transactions: Array.isArray(parsed.transactions) ? parsed.transactions : [],
-      goals: Array.isArray(parsed.goals) ? parsed.goals : [],
+      language,
+      currency,
+      monthlyBudget,
+      categories,
+      transactions,
+      goals,
     };
   } catch {
     return INITIAL_STATE;
   }
 }
+
+const DEMO_COPY: Record<
+  AppLanguage,
+  {
+    salary: string;
+    lunch: string;
+    coffee: string;
+    transport: string;
+    shopping: string;
+    bills: string;
+    groceries: string;
+    entertainment: string;
+    goalHoliday: string;
+    goalLaptop: string;
+    goalEmergency: string;
+    depSalary: string;
+    depInitial: string;
+    depBonus: string;
+    depRoutine: string;
+    initialDeposit: string;
+  }
+> = {
+  id: {
+    salary: 'Gaji Bulanan',
+    lunch: 'Makan siang tim',
+    coffee: 'Kopi susu',
+    transport: 'Ojek online',
+    shopping: 'Belanja bulanan',
+    bills: 'Listrik & Internet',
+    groceries: 'Groceries & makan keluarga',
+    entertainment: 'Bioskop & streaming',
+    goalHoliday: 'Liburan Keluarga',
+    goalLaptop: 'Laptop Baru',
+    goalEmergency: 'Dana Darurat',
+    depSalary: 'Dari gaji bulanan',
+    depInitial: 'Tabungan awal',
+    depBonus: 'Bonus proyek',
+    depRoutine: 'Sisihan rutin',
+    initialDeposit: 'Setoran awal',
+  },
+  en: {
+    salary: 'Monthly Salary',
+    lunch: 'Team lunch',
+    coffee: 'Iced latte',
+    transport: 'City ride',
+    shopping: 'Monthly shopping',
+    bills: 'Electricity & Fiber',
+    groceries: 'Family groceries',
+    entertainment: 'Cinema & streaming',
+    goalHoliday: 'Family Vacation',
+    goalLaptop: 'New Laptop',
+    goalEmergency: 'Emergency Fund',
+    depSalary: 'From monthly salary',
+    depInitial: 'Initial savings',
+    depBonus: 'Project bonus',
+    depRoutine: 'Monthly transfer',
+    initialDeposit: 'Initial deposit',
+  },
+  fr: {
+    salary: 'Salaire mensuel',
+    lunch: 'Déjeuner d’équipe',
+    coffee: 'Café crème',
+    transport: 'Métro & VTC',
+    shopping: 'Achats du mois',
+    bills: 'Électricité & Fibre',
+    groceries: 'Courses familiales',
+    entertainment: 'Cinéma & streaming',
+    goalHoliday: 'Vacances en famille',
+    goalLaptop: 'Nouvel ordinateur',
+    goalEmergency: 'Fonds d’urgence',
+    depSalary: 'Du salaire mensuel',
+    depInitial: 'Épargne initiale',
+    depBonus: 'Prime de projet',
+    depRoutine: 'Virement mensuel',
+    initialDeposit: 'Dépôt initial',
+  },
+  de: {
+    salary: 'Monatsgehalt',
+    lunch: 'Team-Mittagessen',
+    coffee: 'Cappuccino',
+    transport: 'Bahn & Fahrt',
+    shopping: 'Monatseinkauf',
+    bills: 'Strom & Internet',
+    groceries: 'Familieneinkauf',
+    entertainment: 'Kino & Streaming',
+    goalHoliday: 'Familienurlaub',
+    goalLaptop: 'Neuer Laptop',
+    goalEmergency: 'Notgroschen',
+    depSalary: 'Vom Monatsgehalt',
+    depInitial: 'Startguthaben',
+    depBonus: 'Projektbonus',
+    depRoutine: 'Regelmäßige Sparrate',
+    initialDeposit: 'Ersteinzahlung',
+  },
+  es: {
+    salary: 'Salario mensual',
+    lunch: 'Almuerzo de equipo',
+    coffee: 'Café con leche',
+    transport: 'Transporte urbano',
+    shopping: 'Compras del mes',
+    bills: 'Luz e Internet',
+    groceries: 'Supermercado familiar',
+    entertainment: 'Cine y streaming',
+    goalHoliday: 'Vacaciones familiares',
+    goalLaptop: 'Portátil nuevo',
+    goalEmergency: 'Fondo de emergencia',
+    depSalary: 'Del salario mensual',
+    depInitial: 'Ahorro inicial',
+    depBonus: 'Bono de proyecto',
+    depRoutine: 'Ahorro mensual',
+    initialDeposit: 'Depósito inicial',
+  },
+};
 
 export function usePentyStore() {
   const [state, setState] = useState<PentyState>(loadState);
@@ -65,29 +211,55 @@ export function usePentyStore() {
   }, [state]);
 
   const setLanguage = useCallback((language: AppLanguage, syncCurrency = false) => {
-    setState((prev) => ({
-      ...prev,
-      language,
-      currency: syncCurrency ? (language === 'id' ? 'IDR' : language === 'en' ? 'USD' : 'EUR') : prev.currency,
-    }));
+    setState((prev) => {
+      const nextCurrency = syncCurrency ? getDefaultCurrencyForLanguage(language) : prev.currency;
+      const shouldResetDefaultBudget =
+        nextCurrency !== prev.currency &&
+        (!prev.onboardingDone ||
+          (prev.transactions.length === 0 && prev.monthlyBudget === getDefaultMonthlyBudget(prev.currency)));
+
+      return {
+        ...prev,
+        language,
+        currency: nextCurrency,
+        monthlyBudget: shouldResetDefaultBudget ? getDefaultMonthlyBudget(nextCurrency) : prev.monthlyBudget,
+        categories: shouldResetDefaultBudget ? buildCategoriesForCurrency(nextCurrency) : prev.categories,
+      };
+    });
   }, []);
 
   const setCurrency = useCallback((currency: AppCurrency) => {
-    setState((prev) => ({ ...prev, currency }));
+    setState((prev) => {
+      const shouldResetDefaultBudget =
+        currency !== prev.currency &&
+        prev.transactions.length === 0 &&
+        prev.monthlyBudget === getDefaultMonthlyBudget(prev.currency);
+      return {
+        ...prev,
+        currency,
+        monthlyBudget: shouldResetDefaultBudget ? getDefaultMonthlyBudget(currency) : prev.monthlyBudget,
+        categories: shouldResetDefaultBudget ? buildCategoriesForCurrency(currency) : prev.categories,
+      };
+    });
   }, []);
 
   const completeOnboarding = useCallback((user: Omit<PentyUser, 'memberSince' | 'familyCode'>) => {
-    const now = new Date();
-    const memberSince = new Intl.DateTimeFormat('en-US', { month: 'short', year: 'numeric' }).format(now);
-    setState((prev) => ({
-      ...prev,
-      onboardingDone: true,
-      user: {
-        ...user,
-        memberSince,
-        familyCode: generateFamilyCode(),
-      },
-    }));
+    setState((prev) => {
+      const now = new Date();
+      const memberSince = new Intl.DateTimeFormat(LOCALE_MAP[prev.language] ?? 'en-US', {
+        month: 'short',
+        year: 'numeric',
+      }).format(now);
+      return {
+        ...prev,
+        onboardingDone: true,
+        user: {
+          ...user,
+          memberSince,
+          familyCode: generateFamilyCode(),
+        },
+      };
+    });
   }, []);
 
   const updateUser = useCallback((patch: Partial<PentyUser>) => {
@@ -143,18 +315,21 @@ export function usePentyStore() {
   }, []);
 
   const addGoal = useCallback((goal: Omit<PentyGoal, 'id' | 'deposits'>) => {
-    const item: PentyGoal = {
-      ...goal,
-      id: `g-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      deposits:
-        goal.savedAmount > 0
-          ? [{ id: `d-${Date.now()}`, amount: goal.savedAmount, note: 'Initial deposit', date: getTodayISO() }]
-          : [],
-    };
-    setState((prev) => ({
-      ...prev,
-      goals: [item, ...prev.goals],
-    }));
+    setState((prev) => {
+      const copy = DEMO_COPY[prev.language] ?? DEMO_COPY.en;
+      const item: PentyGoal = {
+        ...goal,
+        id: `g-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        deposits:
+          goal.savedAmount > 0
+            ? [{ id: `d-${Date.now()}`, amount: goal.savedAmount, note: copy.initialDeposit, date: getTodayISO() }]
+            : [],
+      };
+      return {
+        ...prev,
+        goals: [item, ...prev.goals],
+      };
+    });
   }, []);
 
   const depositToGoal = useCallback((goalId: string, amount: number, note: string) => {
@@ -189,58 +364,71 @@ export function usePentyStore() {
     yesterday.setDate(yesterday.getDate() - 1);
     const yISO = `${yesterday.getFullYear()}-${String(yesterday.getMonth() + 1).padStart(2, '0')}-${String(yesterday.getDate()).padStart(2, '0')}`;
 
-    const demoTx: PentyTransaction[] = [
-      { id: 'd1', type: 'income', amount: 9500000, categoryId: 'income', note: 'Gaji Bulanan', date: `${month}-01`, time: '09:00', createdAt: Date.now() - 86400000 * 6 },
-      { id: 'd2', type: 'expense', amount: 85000, categoryId: 'food', note: 'Makan siang tim', date: today, time: '13:24', createdAt: Date.now() - 3600000 * 2 },
-      { id: 'd3', type: 'expense', amount: 32000, categoryId: 'food', note: 'Kopi susu', date: today, time: '09:12', createdAt: Date.now() - 3600000 * 5 },
-      { id: 'd4', type: 'expense', amount: 24000, categoryId: 'transport', note: 'Ojek online', date: today, time: '08:40', createdAt: Date.now() - 3600000 * 6 },
-      { id: 'd5', type: 'expense', amount: 420000, categoryId: 'shopping', note: 'Belanja bulanan', date: yISO, time: '19:05', createdAt: Date.now() - 86400000 },
-      { id: 'd6', type: 'expense', amount: 650000, categoryId: 'bills', note: 'Listrik & Internet', date: `${month}-05`, time: '10:15', createdAt: Date.now() - 86400000 * 4 },
-      { id: 'd7', type: 'expense', amount: 1250000, categoryId: 'food', note: 'Groceries & makan keluarga', date: `${month}-10`, time: '18:30', createdAt: Date.now() - 86400000 * 3 },
-      { id: 'd8', type: 'expense', amount: 185000, categoryId: 'entertainment', note: 'Bioskop & streaming', date: `${month}-12`, time: '20:10', createdAt: Date.now() - 86400000 * 2 },
-    ];
+    setState((prev) => {
+      const copy = DEMO_COPY[prev.language] ?? DEMO_COPY.en;
+      const isIdr = prev.currency === 'IDR';
+      const isAmd = prev.currency === 'AMD';
 
-    const demoGoals: PentyGoal[] = [
-      {
-        id: 'dg1',
-        name: 'Liburan Keluarga',
-        targetAmount: 10000000,
-        savedAmount: 6000000,
-        deadline: 'Dec 2026',
-        color: '#5C72AB',
-        icon: 'plane',
-        deposits: [
-          { id: 'dep1', amount: 2000000, note: 'Dari gaji bulanan', date: `${month}-01` },
-          { id: 'dep2', amount: 4000000, note: 'Tabungan awal', date: `${month}-01` },
-        ],
-      },
-      {
-        id: 'dg2',
-        name: 'Laptop Baru',
-        targetAmount: 15000000,
-        savedAmount: 5250000,
-        deadline: 'Mar 2027',
-        color: '#6B7342',
-        icon: 'laptop',
-        deposits: [{ id: 'dep3', amount: 5250000, note: 'Bonus proyek', date: `${month}-02` }],
-      },
-      {
-        id: 'dg3',
-        name: 'Dana Darurat',
-        targetAmount: 20000000,
-        savedAmount: 4000000,
-        color: '#CC6F2C',
-        icon: 'shield',
-        deposits: [{ id: 'dep4', amount: 4000000, note: 'Sisihan rutin', date: `${month}-03` }],
-      },
-    ];
+      const amt = isIdr
+        ? { salary: 9500000, lunch: 85000, coffee: 32000, transport: 24000, shopping: 420000, bills: 650000, groceries: 1250000, entertainment: 185000, g1t: 10000000, g1d1: 2000000, g1d2: 4000000, g2t: 15000000, g2s: 5250000, g3t: 20000000, g3s: 4000000 }
+        : isAmd
+          ? { salary: 450000, lunch: 4500, coffee: 1800, transport: 1200, shopping: 22000, bills: 32000, groceries: 58000, entertainment: 9500, g1t: 600000, g1d1: 120000, g1d2: 240000, g2t: 800000, g2s: 280000, g3t: 1000000, g3s: 200000 }
+          : { salary: 3600, lunch: 18, coffee: 5, transport: 14, shopping: 115, bills: 165, groceries: 240, entertainment: 32, g1t: 2500, g1d1: 500, g1d2: 1000, g2t: 1800, g2s: 630, g3t: 5000, g3s: 1200 };
 
-    setState((prev) => ({
-      ...prev,
-      monthlyBudget: 5000000,
-      transactions: demoTx,
-      goals: demoGoals,
-    }));
+      const demoTx: PentyTransaction[] = [
+        { id: 'd1', type: 'income', amount: amt.salary, categoryId: 'income', note: copy.salary, date: `${month}-01`, time: '09:00', createdAt: Date.now() - 86400000 * 6 },
+        { id: 'd2', type: 'expense', amount: amt.lunch, categoryId: 'food', note: copy.lunch, date: today, time: '13:24', createdAt: Date.now() - 3600000 * 2 },
+        { id: 'd3', type: 'expense', amount: amt.coffee, categoryId: 'food', note: copy.coffee, date: today, time: '09:12', createdAt: Date.now() - 3600000 * 5 },
+        { id: 'd4', type: 'expense', amount: amt.transport, categoryId: 'transport', note: copy.transport, date: today, time: '08:40', createdAt: Date.now() - 3600000 * 6 },
+        { id: 'd5', type: 'expense', amount: amt.shopping, categoryId: 'shopping', note: copy.shopping, date: yISO, time: '19:05', createdAt: Date.now() - 86400000 },
+        { id: 'd6', type: 'expense', amount: amt.bills, categoryId: 'bills', note: copy.bills, date: `${month}-05`, time: '10:15', createdAt: Date.now() - 86400000 * 4 },
+        { id: 'd7', type: 'expense', amount: amt.groceries, categoryId: 'food', note: copy.groceries, date: `${month}-10`, time: '18:30', createdAt: Date.now() - 86400000 * 3 },
+        { id: 'd8', type: 'expense', amount: amt.entertainment, categoryId: 'entertainment', note: copy.entertainment, date: `${month}-12`, time: '20:10', createdAt: Date.now() - 86400000 * 2 },
+      ];
+
+      const demoGoals: PentyGoal[] = [
+        {
+          id: 'dg1',
+          name: copy.goalHoliday,
+          targetAmount: amt.g1t,
+          savedAmount: amt.g1d1 + amt.g1d2,
+          deadline: 'Dec 2026',
+          color: '#5C72AB',
+          icon: 'plane',
+          deposits: [
+            { id: 'dep1', amount: amt.g1d1, note: copy.depSalary, date: `${month}-01` },
+            { id: 'dep2', amount: amt.g1d2, note: copy.depInitial, date: `${month}-01` },
+          ],
+        },
+        {
+          id: 'dg2',
+          name: copy.goalLaptop,
+          targetAmount: amt.g2t,
+          savedAmount: amt.g2s,
+          deadline: 'Mar 2027',
+          color: '#6B7342',
+          icon: 'laptop',
+          deposits: [{ id: 'dep3', amount: amt.g2s, note: copy.depBonus, date: `${month}-02` }],
+        },
+        {
+          id: 'dg3',
+          name: copy.goalEmergency,
+          targetAmount: amt.g3t,
+          savedAmount: amt.g3s,
+          color: '#CC6F2C',
+          icon: 'shield',
+          deposits: [{ id: 'dep4', amount: amt.g3s, note: copy.depRoutine, date: `${month}-03` }],
+        },
+      ];
+
+      return {
+        ...prev,
+        monthlyBudget: getDefaultMonthlyBudget(prev.currency),
+        categories: buildCategoriesForCurrency(prev.currency),
+        transactions: demoTx,
+        goals: demoGoals,
+      };
+    });
   }, []);
 
   const totals = useMemo(() => {

@@ -28,10 +28,13 @@ export function OnboardingFlow({
   onComplete,
 }: OnboardingFlowProps) {
   const t = useT(language);
+  const defaultCode =
+    LANGUAGE_OPTIONS.find((opt) => opt.code === language)?.defaultPhoneCode ?? '+62';
+
   const [step, setStep] = useState<Step>('language');
   const [fullName, setFullName] = useState(existingUser?.fullName ?? '');
   const [email, setEmail] = useState(existingUser?.email ?? '');
-  const [countryCode, setCountryCode] = useState('+62');
+  const [countryCode, setCountryCode] = useState(defaultCode);
   const [phone, setPhone] = useState(existingUser?.phone?.replace(/^\+\d+\s*/, '') ?? '');
   const [agreed, setAgreed] = useState(true);
   const [pin, setPin] = useState('');
@@ -44,27 +47,19 @@ export function OnboardingFlow({
     e.preventDefault();
     setError('');
     if (!fullName.trim()) {
-      setError(t.isId ? 'Nama lengkap wajib diisi.' : 'Please enter your full name.');
+      setError(t.errNameRequired);
       return;
     }
     if (!email.includes('@') || !email.includes('.')) {
-      setError(
-        t.isId
-          ? 'Masukkan alamat email yang valid, misal nama@example.com'
-          : 'Enter a valid email address, e.g. name@example.com'
-      );
+      setError(t.errEmailInvalid);
       return;
     }
     if (phone.replace(/\D/g, '').length < 8) {
-      setError(t.isId ? 'Masukkan nomor HP yang valid.' : 'Enter a valid phone number.');
+      setError(t.errPhoneInvalid);
       return;
     }
     if (!agreed) {
-      setError(
-        t.isId
-          ? 'Centang persetujuan Syarat & Kebijakan Privasi.'
-          : 'Please agree to the Terms of use and Privacy policy.'
-      );
+      setError(t.errAgreeRequired);
       return;
     }
     setPin('');
@@ -82,7 +77,7 @@ export function OnboardingFlow({
         if (next === expectedPin) {
           onComplete({
             fullName: existingUser?.fullName || 'Angga',
-            email: existingUser?.email || 'user@a-wallet.app',
+            email: existingUser?.email || 'user@tallyo.app',
             phone: existingUser?.phone || `${countryCode} ${phone || '812 3456 7890'}`,
             pin: expectedPin,
             biometricsEnabled: existingUser?.biometricsEnabled ?? true,
@@ -94,12 +89,8 @@ export function OnboardingFlow({
           setLoginPin('');
           setError(
             nextAttempts >= 3
-              ? t.isId
-                ? 'Terlalu banyak percobaan salah. Silakan reset PIN atau buat akun baru.'
-                : 'Too many attempts. Reset PIN or create a new account.'
-              : t.isId
-                ? `PIN salah (default demo: 1234). Percobaan ${nextAttempts}/3.`
-                : `Wrong PIN (demo default: 1234). Attempt ${nextAttempts}/3.`
+              ? t.errPinTooMany
+              : `${t.errPinWrong} ${nextAttempts}/3.`
           );
         }
       }
@@ -122,7 +113,7 @@ export function OnboardingFlow({
   const finishAllSet = () => {
     onComplete({
       fullName: fullName.trim() || 'User',
-      email: email.trim() || 'user@a-wallet.app',
+      email: email.trim() || 'user@tallyo.app',
       phone: `${countryCode} ${phone.trim() || '812 3456 7890'}`,
       pin: pin || '1234',
       biometricsEnabled,
@@ -154,7 +145,10 @@ export function OnboardingFlow({
                 <button
                   key={opt.code}
                   type="button"
-                  onClick={() => onSelectLanguage(opt.code, true)}
+                  onClick={() => {
+                    onSelectLanguage(opt.code, true);
+                    setCountryCode(opt.defaultPhoneCode);
+                  }}
                   className={`flex w-full items-center justify-between rounded-2xl border p-4 text-left transition-colors ${
                     active
                       ? 'border-[#047857] bg-[#E8F5EF]/50'
@@ -168,7 +162,7 @@ export function OnboardingFlow({
                       </span>
                       {opt.isDefault && (
                         <span className="rounded-full bg-[#E8F5EF] px-2.5 py-0.5 text-[11px] font-semibold text-[#047857]">
-                          Default
+                          {t.defaultBadge}
                         </span>
                       )}
                     </div>
@@ -212,7 +206,7 @@ export function OnboardingFlow({
           <button
             type="button"
             onClick={() => setStep('language')}
-            aria-label="Kembali"
+            aria-label={t.backAria}
             className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-[#F5F7F6]"
           >
             <ArrowLeft className="h-5 w-5" aria-hidden="true" />
@@ -223,12 +217,10 @@ export function OnboardingFlow({
               T
             </div>
             <h1 className="mt-5 text-[28px] font-bold leading-tight">
-              {t.isId ? 'Kendalikan uangmu tanpa ribet' : 'Track every expense in under 10 seconds'}
+              {t.welcomeHeroTitle}
             </h1>
             <p className="mt-2.5 text-sm text-white/80">
-              {t.isId
-                ? 'Catat pengeluaran harian, atur anggaran bulanan, dan capai target tabunganmu dengan tenang.'
-                : 'Calm, clear expense tracking, monthly budgets, and savings goals in one place.'}
+              {t.welcomeHeroSub}
             </p>
           </div>
 
@@ -258,9 +250,9 @@ export function OnboardingFlow({
               type="button"
               onClick={() => {
                 onComplete({
-                  fullName: t.isId ? 'Tamu' : 'Guest',
-                  email: 'guest@a-wallet.app',
-                  phone: '+62 812 0000 0000',
+                  fullName: t.guestName,
+                  email: 'guest@tallyo.app',
+                  phone: `${countryCode} 812 0000 0000`,
                   pin: '1234',
                   biometricsEnabled: false,
                   notificationsEnabled: true,
@@ -280,7 +272,7 @@ export function OnboardingFlow({
           <button
             type="button"
             onClick={() => setStep('welcome')}
-            aria-label="Kembali"
+            aria-label={t.backAria}
             className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-[#F5F7F6]"
           >
             <ArrowLeft className="h-5 w-5" aria-hidden="true" />
@@ -300,7 +292,7 @@ export function OnboardingFlow({
                 required
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
-                placeholder={t.isId ? 'Misal: Angga Lesmana' : 'e.g. Anna Petrosyan'}
+                placeholder={t.fullNamePlaceholder}
                 className="min-h-12 w-full rounded-xl border border-[#E3E8E5] bg-[#F5F7F6] px-3.5 outline-none focus-visible:border-[#047857] focus-visible:bg-white"
               />
             </div>
@@ -326,13 +318,16 @@ export function OnboardingFlow({
               </label>
               <div className="flex gap-2">
                 <select
-                  aria-label="Kode negara"
+                  aria-label={t.countryCodeAria}
                   value={countryCode}
                   onChange={(e) => setCountryCode(e.target.value)}
                   className="min-h-12 rounded-xl border border-[#E3E8E5] bg-[#F5F7F6] px-3 text-sm font-semibold outline-none focus-visible:border-[#047857]"
                 >
                   <option value="+62">+62</option>
                   <option value="+1">+1</option>
+                  <option value="+33">+33</option>
+                  <option value="+49">+49</option>
+                  <option value="+34">+34</option>
                   <option value="+374">+374</option>
                   <option value="+65">+65</option>
                 </select>
@@ -383,7 +378,7 @@ export function OnboardingFlow({
           <button
             type="button"
             onClick={() => setStep('welcome')}
-            aria-label="Kembali"
+            aria-label={t.backAria}
             className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-[#F5F7F6]"
           >
             <ArrowLeft className="h-5 w-5" aria-hidden="true" />
@@ -440,7 +435,7 @@ export function OnboardingFlow({
               }}
               className="flex h-14 items-center justify-center rounded-2xl text-xs font-semibold text-[#047857]"
             >
-              {t.isId ? 'Reset' : 'Reset'}
+              {t.resetBtn}
             </button>
             <button
               type="button"
@@ -452,7 +447,7 @@ export function OnboardingFlow({
             <button
               type="button"
               onClick={() => handleBackspace(true)}
-              aria-label="Hapus digit"
+              aria-label={t.deleteAria}
               className="flex h-14 items-center justify-center rounded-2xl bg-[#F5F7F6] text-[#1C1B1B] hover:bg-[#FEF3F2]"
             >
               <Delete className="h-5 w-5" aria-hidden="true" />
@@ -467,7 +462,7 @@ export function OnboardingFlow({
           <button
             type="button"
             onClick={() => setStep('signup')}
-            aria-label="Kembali"
+            aria-label={t.backAria}
             className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-[#F5F7F6]"
           >
             <ArrowLeft className="h-5 w-5" aria-hidden="true" />
@@ -513,7 +508,7 @@ export function OnboardingFlow({
             <button
               type="button"
               onClick={() => handleBackspace(false)}
-              aria-label="Hapus digit"
+              aria-label={t.deleteAria}
               className="flex h-14 items-center justify-center rounded-2xl bg-[#F5F7F6] text-[#1C1B1B]"
             >
               <Delete className="h-5 w-5" aria-hidden="true" />
@@ -529,12 +524,10 @@ export function OnboardingFlow({
             <Fingerprint className="h-10 w-10" aria-hidden="true" />
           </div>
           <h1 className="mt-6 text-2xl font-bold text-[#1C1B1B]">
-            {t.isId ? 'Aktifkan Face ID / Biometrik' : 'Enable biometrics'}
+            {t.biometricsTitle}
           </h1>
           <p className="mt-2 text-sm text-[#5A665F]">
-            {t.isId
-              ? 'Masuk lebih cepat dan pastikan hanya kamu yang bisa melihat catatan keuanganmu.'
-              : 'Unlock Tallyo faster while keeping your data private.'}
+            {t.biometricsSub}
           </p>
 
           <div className="mt-6 space-y-2.5 text-left">
@@ -542,10 +535,10 @@ export function OnboardingFlow({
               <ShieldCheck className="h-5 w-5 text-[#047857]" aria-hidden="true" />
               <div>
                 <p className="text-sm font-semibold text-[#1C1B1B]">
-                  {t.isId ? 'Akses lebih cepat' : 'Faster access'}
+                  {t.biometricsFastTitle}
                 </p>
                 <p className="text-xs text-[#5A665F]">
-                  {t.isId ? 'Buka aplikasi tanpa mengetik PIN setiap saat.' : 'Open the app without typing your PIN.'}
+                  {t.biometricsFastSub}
                 </p>
               </div>
             </div>
@@ -553,10 +546,10 @@ export function OnboardingFlow({
               <Lock className="h-5 w-5 text-[#047857]" aria-hidden="true" />
               <div>
                 <p className="text-sm font-semibold text-[#1C1B1B]">
-                  {t.isId ? 'Hanya kamu' : 'Only you'}
+                  {t.biometricsPrivateTitle}
                 </p>
                 <p className="text-xs text-[#5A665F]">
-                  {t.isId ? 'Data tetap aman di perangkatmu.' : 'Your financial records stay protected.'}
+                  {t.biometricsPrivateSub}
                 </p>
               </div>
             </div>
@@ -571,7 +564,7 @@ export function OnboardingFlow({
               }}
               className="min-h-13 w-full rounded-full bg-[#047857] text-base font-semibold text-white hover:bg-[#065F46]"
             >
-              {t.isId ? 'Aktifkan biometrik' : 'Enable biometrics'}
+              {t.enableBiometricsBtn}
             </button>
             <button
               type="button"
@@ -581,7 +574,7 @@ export function OnboardingFlow({
               }}
               className="min-h-11 w-full text-sm font-semibold text-[#5A665F]"
             >
-              {t.isId ? 'Nanti saja' : 'Maybe later'}
+              {t.maybeLaterBtn}
             </button>
           </div>
         </div>
@@ -611,7 +604,7 @@ export function OnboardingFlow({
             </div>
             <div className="flex items-center justify-between px-4 py-3">
               <span className="text-[#5A665F]">{t.notifications}</span>
-              <span className="font-semibold text-[#047857]">✓ On</span>
+              <span className="font-semibold text-[#047857]">✓ {t.notifOn}</span>
             </div>
           </div>
 
@@ -619,12 +612,10 @@ export function OnboardingFlow({
             <Sparkles className="mt-0.5 h-5 w-5 shrink-0 text-[#047857]" aria-hidden="true" />
             <div>
               <p className="text-sm font-bold text-[#047857]">
-                {t.isId ? 'Mulai dari satu transaksi' : 'Start with one transaction'}
+                {t.allSetTipTitle}
               </p>
               <p className="mt-0.5 text-xs text-[#3E4943]">
-                {t.isId
-                  ? 'Catat kopi atau ongkos hari ini agar grafik dan analisis langsung muncul.'
-                  : "Add today's coffee or bus ride and your insights will start to appear."}
+                {t.allSetTipSub}
               </p>
             </div>
           </div>

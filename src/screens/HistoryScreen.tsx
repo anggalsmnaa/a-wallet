@@ -6,7 +6,12 @@ import type {
   PentyCategory,
   PentyTransaction,
 } from '../types/penty';
-import { formatMoney, formatShortMoney, useT } from '../i18n/translations';
+import {
+  formatMoney,
+  formatShortMoney,
+  getCategoryName,
+  useT,
+} from '../i18n/translations';
 import { formatDateLabel, getMonthKey, getTodayISO } from '../utils/format';
 import { CategoryIcon } from '../components/CategoryIcon';
 
@@ -52,10 +57,10 @@ export function HistoryScreen({
       if (filter !== 'all' && tx.type !== filter) return false;
       if (!q) return true;
       const cat = catMap[tx.categoryId];
-      const catName = (t.isId ? cat?.nameId : cat?.name)?.toLowerCase() ?? '';
+      const catName = getCategoryName(cat, language).toLowerCase();
       return tx.note.toLowerCase().includes(q) || catName.includes(q);
     });
-  }, [transactions, filter, query, catMap, t.isId]);
+  }, [transactions, filter, query, catMap, language]);
 
   const searchNet = useMemo(
     () => filtered.reduce((acc, tx) => acc + (tx.type === 'income' ? tx.amount : -tx.amount), 0),
@@ -147,11 +152,11 @@ export function HistoryScreen({
       {query ? (
         <div className="flex items-center justify-between rounded-2xl bg-[#F5F7F6] px-4 py-3 text-xs">
           <span className="font-semibold text-[#5A665F]">
-            {filtered.length} {t.isId ? 'hasil' : 'results'}
+            {filtered.length} {t.resultsWord}
           </span>
           <span className="font-bold tabular-nums text-[#1C1B1B]">
-            Total {searchNet >= 0 ? '+' : ''}
-            {formatMoney(searchNet, currency, hideBalances)}
+            {t.totalWord} {searchNet >= 0 ? '+' : ''}
+            {formatMoney(searchNet, currency, hideBalances, language)}
           </span>
         </div>
       ) : (
@@ -159,13 +164,13 @@ export function HistoryScreen({
           <div className="rounded-2xl border border-[#E3E8E5] bg-[#F5F7F6] p-3.5">
             <p className="text-xs text-[#5A665F]">{t.moneyIn}</p>
             <p className="mt-1 text-base font-bold tabular-nums text-[#047857]">
-              +{formatShortMoney(monthTotals.moneyIn, currency, hideBalances)}
+              +{formatShortMoney(monthTotals.moneyIn, currency, hideBalances, language)}
             </p>
           </div>
           <div className="rounded-2xl border border-[#E3E8E5] bg-[#F5F7F6] p-3.5">
             <p className="text-xs text-[#5A665F]">{t.moneyOut}</p>
             <p className="mt-1 text-base font-bold tabular-nums text-[#1C1B1B]">
-              -{formatShortMoney(monthTotals.moneyOut, currency, hideBalances)}
+              -{formatShortMoney(monthTotals.moneyOut, currency, hideBalances, language)}
             </p>
           </div>
         </div>
@@ -174,12 +179,8 @@ export function HistoryScreen({
       {/* Grouped Transactions */}
       {grouped.length === 0 ? (
         <div className="rounded-2xl border border-[#E3E8E5] bg-[#F5F7F6] p-8 text-center">
-          <p className="text-sm font-bold text-[#1C1B1B]">
-            {t.isId ? 'Tidak ada transaksi' : 'No matching transactions'}
-          </p>
-          <p className="mt-1 text-xs text-[#5A665F]">
-            {t.isId ? 'Coba ubah filter atau kata kunci pencarian.' : 'Try adjusting your search or filter.'}
-          </p>
+          <p className="text-sm font-bold text-[#1C1B1B]">{t.noMatchingTx}</p>
+          <p className="mt-1 text-xs text-[#5A665F]">{t.noMatchingTxSub}</p>
         </div>
       ) : (
         <div className="space-y-5">
@@ -187,7 +188,7 @@ export function HistoryScreen({
             <div key={date} className="space-y-2">
               <div className="flex items-center justify-between px-1">
                 <h2 className="text-xs font-bold uppercase tracking-wider text-[#5A665F]">
-                  {formatDateLabel(date)}
+                  {formatDateLabel(date, language)}
                 </h2>
                 <span
                   className={`text-xs font-bold tabular-nums ${
@@ -195,14 +196,14 @@ export function HistoryScreen({
                   }`}
                 >
                   {group.net >= 0 ? '+' : ''}
-                  {formatShortMoney(group.net, currency, hideBalances)}
+                  {formatShortMoney(group.net, currency, hideBalances, language)}
                 </span>
               </div>
 
               <div className="space-y-2">
                 {group.items.map((tx) => {
                   const cat = catMap[tx.categoryId];
-                  const catLabel = (t.isId ? cat?.nameId : cat?.name) ?? 'Other';
+                  const catLabel = getCategoryName(cat, language);
                   return (
                     <button
                       key={tx.id}
@@ -232,7 +233,7 @@ export function HistoryScreen({
                         }`}
                       >
                         {tx.type === 'income' ? '+' : '-'}
-                        {formatMoney(tx.amount, currency, hideBalances)}
+                        {formatMoney(tx.amount, currency, hideBalances, language)}
                       </span>
                     </button>
                   );
@@ -248,13 +249,11 @@ export function HistoryScreen({
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-4">
           <div className="w-full max-w-lg rounded-3xl bg-white p-5">
             <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold text-[#1C1B1B]">
-                {t.isId ? 'Detail Transaksi' : 'Transaction details'}
-              </h2>
+              <h2 className="text-lg font-bold text-[#1C1B1B]">{t.txDetailsTitle}</h2>
               <button
                 type="button"
                 onClick={() => setSelectedTx(null)}
-                aria-label="Close"
+                aria-label={t.closeAria}
                 className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-[#F5F7F6]"
               >
                 <X className="h-5 w-5" aria-hidden="true" />
@@ -263,25 +262,25 @@ export function HistoryScreen({
 
             <div className="mt-4 divide-y divide-[#E3E8E5] rounded-2xl border border-[#E3E8E5] text-sm">
               <div className="flex justify-between px-4 py-3">
-                <span className="text-[#5A665F]">{t.isId ? 'Nominal' : 'Amount'}</span>
+                <span className="text-[#5A665F]">{t.amountLabel}</span>
                 <span className="font-bold tabular-nums">
                   {selectedTx.type === 'income' ? '+' : '-'}
-                  {formatMoney(selectedTx.amount, currency)}
+                  {formatMoney(selectedTx.amount, currency, false, language)}
                 </span>
               </div>
               <div className="flex justify-between px-4 py-3">
-                <span className="text-[#5A665F]">{t.isId ? 'Tanggal' : 'Date'}</span>
+                <span className="text-[#5A665F]">{t.dateLabel}</span>
                 <span className="font-semibold">{selectedTx.date} · {selectedTx.time}</span>
               </div>
               <div className="flex justify-between px-4 py-3">
-                <span className="text-[#5A665F]">{t.isId ? 'Berulang' : 'Repeat'}</span>
+                <span className="text-[#5A665F]">{t.repeatLabel}</span>
                 <span className="font-semibold">
-                  {selectedTx.repeatMonthly ? (t.isId ? 'Tiap bulan' : 'Monthly') : (t.isId ? 'Tidak berulang' : "Doesn't repeat")}
+                  {selectedTx.repeatMonthly ? t.repeatMonthlyVal : t.doesNotRepeat}
                 </span>
               </div>
               {selectedTx.note && (
                 <div className="flex justify-between px-4 py-3">
-                  <span className="text-[#5A665F]">{t.isId ? 'Catatan' : 'Note'}</span>
+                  <span className="text-[#5A665F]">{t.noteLabel}</span>
                   <span className="font-semibold">{selectedTx.note}</span>
                 </div>
               )}
@@ -297,7 +296,7 @@ export function HistoryScreen({
                 className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[#FEF3F2] text-sm font-semibold text-[#C4271B]"
               >
                 <Trash2 className="h-4 w-4" aria-hidden="true" />
-                {t.isId ? 'Hapus transaksi' : 'Delete transaction'}
+                {t.deleteTx}
               </button>
             </div>
           </div>

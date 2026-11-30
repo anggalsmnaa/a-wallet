@@ -17,7 +17,13 @@ import type {
   PentyTransaction,
   PentyUser,
 } from '../types/penty';
-import { formatMoney, formatShortMoney, useT } from '../i18n/translations';
+import {
+  formatMoney,
+  formatShortMoney,
+  getCategoryName,
+  getDefaultMonthlyBudget,
+  useT,
+} from '../i18n/translations';
 import { getMonthKey, getTodayISO, formatMonthTitle } from '../utils/format';
 
 interface HomeScreenProps {
@@ -83,7 +89,7 @@ export function HomeScreen({
     .slice(0, 2)
     .toUpperCase();
 
-  const shortMonth = new Intl.DateTimeFormat(t.isId ? 'id-ID' : 'en-US', { month: 'short' }).format(new Date());
+  const shortMonth = new Intl.DateTimeFormat(t.locale, { month: 'short' }).format(new Date());
 
   return (
     <div className="space-y-5 pb-4">
@@ -106,7 +112,7 @@ export function HomeScreen({
         <button
           type="button"
           onClick={() => onGoTab('insights')}
-          aria-label="Notifikasi"
+          aria-label={t.notifications}
           className="relative flex h-11 w-11 items-center justify-center rounded-full border border-[#E3E8E5] bg-[#F5F7F6] text-[#1C1B1B]"
         >
           <Bell className="h-5 w-5" aria-hidden="true" />
@@ -142,7 +148,7 @@ export function HomeScreen({
         </div>
 
         <p className="relative mt-1.5 text-[28px] font-bold tracking-tight tabular-nums">
-          {formatMoney(balance, currency, hideBalances)}
+          {formatMoney(balance, currency, hideBalances, language)}
         </p>
 
         <div className="relative mt-5 grid grid-cols-2 gap-2.5">
@@ -154,7 +160,7 @@ export function HomeScreen({
               </span>
             </div>
             <p className="mt-1 text-sm font-bold tabular-nums">
-              +{formatShortMoney(monthIncome, currency, hideBalances)}
+              +{formatShortMoney(monthIncome, currency, hideBalances, language)}
             </p>
           </div>
 
@@ -166,7 +172,7 @@ export function HomeScreen({
               </span>
             </div>
             <p className="mt-1 text-sm font-bold tabular-nums">
-              -{formatShortMoney(monthExpense, currency, hideBalances)}
+              -{formatShortMoney(monthExpense, currency, hideBalances, language)}
             </p>
           </div>
         </div>
@@ -215,7 +221,7 @@ export function HomeScreen({
         <section className="rounded-2xl border border-[#E3E8E5] bg-white p-4">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-bold text-[#1C1B1B]">
-              {t.isId ? `Anggaran ${formatMonthTitle(currentMonth)}` : `${shortMonth} budget`}
+              {t.budgetWord} · {formatMonthTitle(currentMonth, language)}
             </h2>
             <button
               type="button"
@@ -226,9 +232,9 @@ export function HomeScreen({
             </button>
           </div>
           <p className="mt-2 text-sm font-bold tabular-nums text-[#1C1B1B]">
-            {formatMoney(monthExpense, currency, hideBalances)}{' '}
+            {formatMoney(monthExpense, currency, hideBalances, language)}{' '}
             <span className="font-normal text-[#5A665F]">
-              {t.isId ? 'dari' : 'of'} {formatMoney(monthlyBudget, currency, hideBalances)}
+              {t.ofWord} {formatMoney(monthlyBudget, currency, hideBalances, language)}
             </span>
           </p>
           <div className="mt-2.5 h-2.5 w-full overflow-hidden rounded-full bg-[#F5F7F6]">
@@ -240,14 +246,14 @@ export function HomeScreen({
             />
           </div>
           <p className="mt-2 text-xs text-[#5A665F]">
-            {formatMoney(budgetLeft, currency, hideBalances)}{' '}
-            {t.isId ? `tersisa · ${daysLeft} hari lagi` : `left · ${daysLeft} days to go`}
+            {formatMoney(budgetLeft, currency, hideBalances, language)} {t.leftWord} · {daysLeft}{' '}
+            {t.daysToGo}
           </p>
         </section>
       ) : (
         <button
           type="button"
-          onClick={() => onSetBudget(currency === 'IDR' ? 5000000 : 2000)}
+          onClick={() => onSetBudget(getDefaultMonthlyBudget(currency))}
           className="flex w-full items-center justify-between rounded-2xl border border-[#E3E8E5] bg-[#F5F7F6] p-4 text-left"
         >
           <div>
@@ -292,10 +298,10 @@ export function HomeScreen({
               <div key={c.id} className="flex items-center justify-between gap-2 text-xs">
                 <span className="flex min-w-0 items-center gap-1.5 text-[#3E4943]">
                   <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: c.color }} />
-                  <span className="truncate">{t.isId ? c.nameId : c.name}</span>
+                  <span className="truncate">{getCategoryName(c, language)}</span>
                 </span>
                 <span className="shrink-0 font-bold tabular-nums text-[#1C1B1B]">
-                  {formatShortMoney(c.spent, currency, hideBalances)}
+                  {formatShortMoney(c.spent, currency, hideBalances, language)}
                 </span>
               </div>
             ))}
@@ -303,20 +309,14 @@ export function HomeScreen({
         </section>
       ) : (
         <section className="rounded-2xl border border-[#E3E8E5] bg-[#F5F7F6] p-6 text-center">
-          <p className="text-sm font-bold text-[#1C1B1B]">
-            {t.isId ? 'Belum ada transaksi' : 'No transactions yet'}
-          </p>
-          <p className="mt-1 text-xs text-[#5A665F]">
-            {t.isId
-              ? 'Tap tombol + Catat di atas atau isi data contoh untuk melihat semua grafik Penty.'
-              : 'Tap + Add above or load demo data to explore all charts.'}
-          </p>
+          <p className="text-sm font-bold text-[#1C1B1B]">{t.noTxYet}</p>
+          <p className="mt-1 text-xs text-[#5A665F]">{t.noTxSub}</p>
           <button
             type="button"
             onClick={onLoadDemo}
             className="mt-4 min-h-10 rounded-full bg-[#E8F5EF] px-4 text-xs font-semibold text-[#047857]"
           >
-            {t.isId ? 'Muat Data Contoh' : 'Load Demo Data'}
+            {t.loadDemoData}
           </button>
         </section>
       )}

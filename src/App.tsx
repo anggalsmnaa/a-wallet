@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Clock, Home, PieChart, Target, User } from 'lucide-react';
 import { usePentyStore } from './store/usePentyStore';
 import { useT } from './i18n/translations';
@@ -34,6 +34,10 @@ export function App() {
   const t = useT(state.language);
   const [tab, setTab] = useState<PentyTab>('home');
   const [addOpen, setAddOpen] = useState(false);
+
+  useEffect(() => {
+    document.documentElement.lang = state.language;
+  }, [state.language]);
 
   if (!state.onboardingDone) {
     return (
@@ -108,7 +112,7 @@ export function App() {
             transactionCount={state.transactions.length}
             goalCount={state.goals.length}
             onUpdateUser={updateUser}
-            onChangeLanguage={(lang) => setLanguage(lang, false)}
+            onChangeLanguage={(lang) => setLanguage(lang, state.transactions.length === 0)}
             onChangeCurrency={setCurrency}
             onLogout={logout}
           />

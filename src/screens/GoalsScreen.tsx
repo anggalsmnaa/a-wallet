@@ -11,7 +11,12 @@ import {
   X,
 } from 'lucide-react';
 import type { AppCurrency, AppLanguage, PentyGoal } from '../types/penty';
-import { formatMoney, formatShortMoney, useT } from '../i18n/translations';
+import {
+  formatMoney,
+  formatShortMoney,
+  getNumberLocale,
+  useT,
+} from '../i18n/translations';
 
 interface GoalsScreenProps {
   language: AppLanguage;
@@ -23,11 +28,55 @@ interface GoalsScreenProps {
   onDeleteGoal: (goalId: string) => void;
 }
 
-const POPULAR_IDEAS = [
-  { name: 'Emergency fund', nameId: 'Dana darurat', icon: 'shield' as const, color: '#CC6F2C' },
-  { name: 'Travel', nameId: 'Liburan', icon: 'plane' as const, color: '#5C72AB' },
-  { name: 'New laptop', nameId: 'Laptop baru', icon: 'laptop' as const, color: '#6B7342' },
-  { name: 'Gift', nameId: 'Hadiah', icon: 'gift' as const, color: '#8A5A83' },
+const POPULAR_IDEAS: {
+  names: Record<AppLanguage, string>;
+  icon: PentyGoal['icon'];
+  color: string;
+}[] = [
+  {
+    names: {
+      id: 'Dana darurat',
+      en: 'Emergency fund',
+      fr: 'Fonds d’urgence',
+      de: 'Notgroschen',
+      es: 'Fondo de emergencia',
+    },
+    icon: 'shield',
+    color: '#CC6F2C',
+  },
+  {
+    names: {
+      id: 'Liburan',
+      en: 'Travel',
+      fr: 'Voyage',
+      de: 'Reise',
+      es: 'Viaje',
+    },
+    icon: 'plane',
+    color: '#5C72AB',
+  },
+  {
+    names: {
+      id: 'Laptop baru',
+      en: 'New laptop',
+      fr: 'Nouvel ordinateur',
+      de: 'Neuer Laptop',
+      es: 'Portátil nuevo',
+    },
+    icon: 'laptop',
+    color: '#6B7342',
+  },
+  {
+    names: {
+      id: 'Hadiah',
+      en: 'Gift',
+      fr: 'Cadeau',
+      de: 'Geschenk',
+      es: 'Regalo',
+    },
+    icon: 'gift',
+    color: '#8A5A83',
+  },
 ];
 
 function GoalIcon({ icon, className = 'h-5 w-5' }: { icon: PentyGoal['icon']; className?: string }) {
@@ -54,6 +103,8 @@ export function GoalsScreen({
   onDeleteGoal,
 }: GoalsScreenProps) {
   const t = useT(language);
+  const numLocale = getNumberLocale(currency, language);
+
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [depositOpen, setDepositOpen] = useState(false);
@@ -119,25 +170,25 @@ export function GoalsScreen({
           <Check className="h-10 w-10" aria-hidden="true" />
         </div>
         <h1 className="mt-5 text-[28px] font-bold text-[#1C1B1B]">
-          {t.isId ? 'Target tercapai!' : 'Goal reached!'}
+          {t.goalReachedTitle}
         </h1>
         <p className="mt-2 max-w-xs text-sm text-[#5A665F]">
-          {t.isId
-            ? `Kamu berhasil mengumpulkan ${formatMoney(celebrateGoal.savedAmount, currency)} untuk ${celebrateGoal.name}. Selamat!`
-            : `You saved ${formatMoney(celebrateGoal.savedAmount, currency)} for your ${celebrateGoal.name}. Enjoy it!`}
+          {celebrateGoal.name} · {formatMoney(celebrateGoal.savedAmount, currency, false, language)}
         </p>
 
         <div className="mt-6 w-full divide-y divide-[#E3E8E5] rounded-2xl border border-[#E3E8E5] bg-white text-left text-sm">
           <div className="flex justify-between px-4 py-3">
-            <span className="text-[#5A665F]">{t.isId ? 'Target' : 'Goal'}</span>
+            <span className="text-[#5A665F]">{t.goalLabel}</span>
             <span className="font-semibold">{celebrateGoal.name}</span>
           </div>
           <div className="flex justify-between px-4 py-3">
-            <span className="text-[#5A665F]">{t.isId ? 'Terkumpul' : 'Saved'}</span>
-            <span className="font-bold text-[#047857]">{formatMoney(celebrateGoal.savedAmount, currency)}</span>
+            <span className="text-[#5A665F]">{t.savedLabel}</span>
+            <span className="font-bold text-[#047857]">
+              {formatMoney(celebrateGoal.savedAmount, currency, false, language)}
+            </span>
           </div>
           <div className="flex justify-between px-4 py-3">
-            <span className="text-[#5A665F]">{t.isId ? 'Setoran' : 'Deposits'}</span>
+            <span className="text-[#5A665F]">{t.depositsLabel}</span>
             <span className="font-semibold">{celebrateGoal.deposits.length + 1}</span>
           </div>
         </div>
@@ -147,7 +198,7 @@ export function GoalsScreen({
           onClick={() => setCelebrateGoal(null)}
           className="mt-6 min-h-13 w-full rounded-full bg-[#047857] text-base font-semibold text-white"
         >
-          {t.isId ? 'Selesai' : 'Done'}
+          {t.doneBtn}
         </button>
       </div>
     );
@@ -167,7 +218,7 @@ export function GoalsScreen({
           <button
             type="button"
             onClick={() => setSelectedId(null)}
-            aria-label="Back"
+            aria-label={t.backAria}
             className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-[#F5F7F6]"
           >
             <ArrowLeft className="h-5 w-5" aria-hidden="true" />
@@ -178,7 +229,7 @@ export function GoalsScreen({
               onDeleteGoal(selectedGoal.id);
               setSelectedId(null);
             }}
-            aria-label="Hapus target"
+            aria-label={t.deleteAria}
             className="flex h-10 w-10 items-center justify-center rounded-full text-[#C4271B] hover:bg-[#FEF3F2]"
           >
             <Trash2 className="h-4 w-4" aria-hidden="true" />
@@ -194,7 +245,7 @@ export function GoalsScreen({
           </div>
           <h1 className="mt-3 text-2xl font-bold text-[#1C1B1B]">{selectedGoal.name}</h1>
           <span className="mt-2 inline-block rounded-full bg-[#E8F5EF] px-3 py-1 text-xs font-semibold text-[#047857]">
-            ✓ {selectedGoal.deadline ? `On track · ${selectedGoal.deadline}` : 'Active goal'}
+            ✓ {selectedGoal.deadline ? `${t.onTrack} · ${selectedGoal.deadline}` : t.activeGoalBadge}
           </span>
 
           {/* Circular Progress Ring */}
@@ -215,14 +266,14 @@ export function GoalsScreen({
             </svg>
             <div className="absolute text-center">
               <p className="text-2xl font-bold text-[#1C1B1B]">{pct}%</p>
-              <p className="text-[11px] text-[#5A665F]">{t.isId ? 'terkumpul' : 'saved'}</p>
+              <p className="text-[11px] text-[#5A665F]">{t.savedSuffix}</p>
             </div>
           </div>
 
           <p className="mt-3 text-lg font-bold tabular-nums text-[#1C1B1B]">
-            {formatMoney(selectedGoal.savedAmount, currency, hideBalances)}{' '}
+            {formatMoney(selectedGoal.savedAmount, currency, hideBalances, language)}{' '}
             <span className="text-sm font-normal text-[#5A665F]">
-              {t.isId ? 'dari' : 'of'} {formatMoney(selectedGoal.targetAmount, currency, hideBalances)}
+              {t.ofWord} {formatMoney(selectedGoal.targetAmount, currency, hideBalances, language)}
             </span>
           </p>
         </div>
@@ -230,19 +281,19 @@ export function GoalsScreen({
         {/* 3 Stat Cards */}
         <div className="grid grid-cols-3 gap-2.5 text-center">
           <div className="rounded-2xl border border-[#E3E8E5] bg-[#F5F7F6] p-3">
-            <p className="text-[11px] text-[#5A665F]">{t.isId ? 'Sisa' : 'Left'}</p>
+            <p className="text-[11px] text-[#5A665F]">{t.leftLabel}</p>
             <p className="mt-1 text-xs font-bold tabular-nums text-[#1C1B1B]">
-              {formatShortMoney(left, currency, hideBalances)}
+              {formatShortMoney(left, currency, hideBalances, language)}
             </p>
           </div>
           <div className="rounded-2xl border border-[#E3E8E5] bg-[#F5F7F6] p-3">
-            <p className="text-[11px] text-[#5A665F]">{t.isId ? 'Per bulan' : 'Per month'}</p>
+            <p className="text-[11px] text-[#5A665F]">{t.perMonthLabel}</p>
             <p className="mt-1 text-xs font-bold tabular-nums text-[#1C1B1B]">
-              {formatShortMoney(Math.ceil(left / 6), currency, hideBalances)}
+              {formatShortMoney(Math.ceil(left / 6), currency, hideBalances, language)}
             </p>
           </div>
           <div className="rounded-2xl border border-[#E3E8E5] bg-[#F5F7F6] p-3">
-            <p className="text-[11px] text-[#5A665F]">Deadline</p>
+            <p className="text-[11px] text-[#5A665F]">{t.deadlineLabel}</p>
             <p className="mt-1 text-xs font-bold text-[#1C1B1B]">{selectedGoal.deadline || '—'}</p>
           </div>
         </div>
@@ -257,11 +308,9 @@ export function GoalsScreen({
 
         {/* Recent Deposits */}
         <div>
-          <h2 className="mb-2.5 text-sm font-bold text-[#1C1B1B]">
-            {t.isId ? 'Setoran terbaru' : 'Recent deposits'}
-          </h2>
+          <h2 className="mb-2.5 text-sm font-bold text-[#1C1B1B]">{t.recentDeposits}</h2>
           {selectedGoal.deposits.length === 0 ? (
-            <p className="text-xs text-[#5A665F]">{t.isId ? 'Belum ada setoran.' : 'No deposits yet.'}</p>
+            <p className="text-xs text-[#5A665F]">{t.noDepositsYet}</p>
           ) : (
             <div className="space-y-2">
               {selectedGoal.deposits.map((d) => (
@@ -274,7 +323,7 @@ export function GoalsScreen({
                     <p className="text-xs text-[#5A665F]">{d.date}</p>
                   </div>
                   <span className="font-bold tabular-nums text-[#047857]">
-                    +{formatMoney(d.amount, currency, hideBalances)}
+                    +{formatMoney(d.amount, currency, hideBalances, language)}
                   </span>
                 </div>
               ))}
@@ -291,7 +340,7 @@ export function GoalsScreen({
                 <button
                   type="button"
                   onClick={() => setDepositOpen(false)}
-                  aria-label="Close"
+                  aria-label={t.closeAria}
                   className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-[#F5F7F6]"
                 >
                   <X className="h-5 w-5" aria-hidden="true" />
@@ -301,23 +350,23 @@ export function GoalsScreen({
                 type="text"
                 inputMode="numeric"
                 required
-                value={depAmount ? new Intl.NumberFormat('id-ID').format(Number(depAmount)) : ''}
+                value={depAmount ? new Intl.NumberFormat(numLocale).format(Number(depAmount)) : ''}
                 onChange={(e) => setDepAmount(e.target.value.replace(/\D/g, ''))}
-                placeholder={t.isId ? 'Nominal tabungan' : 'Amount to add'}
+                placeholder={t.depositAmountPlaceholder}
                 className="min-h-12 w-full rounded-xl border border-[#E3E8E5] bg-[#F5F7F6] px-3.5 font-bold outline-none focus-visible:border-[#047857]"
               />
               <input
                 type="text"
                 value={depNote}
                 onChange={(e) => setDepNote(e.target.value)}
-                placeholder={t.isId ? 'Catatan (misal: Dari gaji)' : 'Note (e.g. From salary)'}
+                placeholder={t.depositNotePlaceholder}
                 className="min-h-12 w-full rounded-xl border border-[#E3E8E5] bg-[#F5F7F6] px-3.5 outline-none focus-visible:border-[#047857]"
               />
               <button
                 type="submit"
                 className="min-h-12 w-full rounded-full bg-[#047857] font-semibold text-white"
               >
-                {t.isId ? 'Simpan setoran' : 'Save deposit'}
+                {t.saveDeposit}
               </button>
             </form>
           </div>
@@ -336,7 +385,7 @@ export function GoalsScreen({
         <button
           type="button"
           onClick={() => setCreateOpen(true)}
-          aria-label="Tambah target"
+          aria-label={t.createGoalBtn}
           className="flex h-11 w-11 items-center justify-center rounded-full bg-[#047857] text-white hover:bg-[#065F46]"
         >
           <Plus className="h-5 w-5" aria-hidden="true" />
@@ -348,11 +397,11 @@ export function GoalsScreen({
         <section className="rounded-3xl bg-[#047857] p-5 text-white">
           <p className="text-xs font-medium text-white/80">{t.totalSaved}</p>
           <p className="mt-1 text-[26px] font-bold tabular-nums">
-            {formatMoney(totalSaved, currency, hideBalances)}
+            {formatMoney(totalSaved, currency, hideBalances, language)}
           </p>
           <p className="mt-1 text-xs text-white/80">
-            {t.isId ? 'dari' : 'of'} {formatMoney(totalTarget, currency, hideBalances)} · {goals.length}{' '}
-            {t.isId ? 'target' : 'goals'}
+            {t.ofWord} {formatMoney(totalTarget, currency, hideBalances, language)} · {goals.length}{' '}
+            {t.targetsWord}
           </p>
           <div className="mt-3.5 h-2 w-full overflow-hidden rounded-full bg-white/25">
             <div className="h-full rounded-full bg-white transition-all" style={{ width: `${overallPct}%` }} />
@@ -363,36 +412,35 @@ export function GoalsScreen({
       {/* Goals List OR Empty State with Popular Ideas */}
       {goals.length === 0 ? (
         <div className="rounded-3xl border border-[#E3E8E5] bg-[#F5F7F6] p-6 text-center">
-          <h2 className="text-base font-bold text-[#1C1B1B]">
-            {t.isId ? 'Mulai target tabungan pertamamu' : 'Start your first goal'}
-          </h2>
-          <p className="mt-1 text-xs text-[#5A665F]">
-            {t.isId ? 'Pilih ide populer di bawah atau buat target sendiri.' : 'Pick a popular idea below or create your own.'}
-          </p>
+          <h2 className="text-base font-bold text-[#1C1B1B]">{t.startFirstGoal}</h2>
+          <p className="mt-1 text-xs text-[#5A665F]">{t.startFirstGoalSub}</p>
           <button
             type="button"
             onClick={() => setCreateOpen(true)}
             className="mt-4 min-h-11 rounded-full bg-[#047857] px-6 text-sm font-semibold text-white"
           >
-            {t.isId ? 'Buat target' : 'Create goal'}
+            {t.createGoalBtn}
           </button>
 
           <div className="mt-5 flex flex-wrap justify-center gap-2">
-            {POPULAR_IDEAS.map((idea) => (
-              <button
-                key={idea.name}
-                type="button"
-                onClick={() => {
-                  setGName(t.isId ? idea.nameId : idea.name);
-                  setGIcon(idea.icon);
-                  setGColor(idea.color);
-                  setCreateOpen(true);
-                }}
-                className="rounded-full border border-[#E3E8E5] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#3E4943] hover:border-[#047857]"
-              >
-                {t.isId ? idea.nameId : idea.name}
-              </button>
-            ))}
+            {POPULAR_IDEAS.map((idea) => {
+              const label = idea.names[language] ?? idea.names.en;
+              return (
+                <button
+                  key={idea.icon}
+                  type="button"
+                  onClick={() => {
+                    setGName(label);
+                    setGIcon(idea.icon);
+                    setGColor(idea.color);
+                    setCreateOpen(true);
+                  }}
+                  className="rounded-full border border-[#E3E8E5] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#3E4943] hover:border-[#047857]"
+                >
+                  {label}
+                </button>
+              );
+            })}
           </div>
         </div>
       ) : (
@@ -418,7 +466,7 @@ export function GoalsScreen({
                     <div>
                       <p className="font-bold text-[#1C1B1B]">{g.name}</p>
                       <p className="text-xs text-[#5A665F]">
-                        {g.deadline ? `By ${g.deadline}` : t.isId ? 'Tanpa batas waktu' : 'No deadline'}
+                        {g.deadline ? `${t.byWord} ${g.deadline}` : t.noDeadline}
                       </p>
                     </div>
                   </div>
@@ -434,10 +482,10 @@ export function GoalsScreen({
 
                 <div className="mt-2 flex justify-between text-xs">
                   <span className="font-semibold tabular-nums text-[#1C1B1B]">
-                    {formatShortMoney(g.savedAmount, currency, hideBalances)} {t.isId ? 'terkumpul' : 'saved'}
+                    {formatShortMoney(g.savedAmount, currency, hideBalances, language)} {t.savedSuffix}
                   </span>
                   <span className="tabular-nums text-[#5A665F]">
-                    {t.isId ? 'dari' : 'of'} {formatShortMoney(g.targetAmount, currency, hideBalances)}
+                    {t.ofWord} {formatShortMoney(g.targetAmount, currency, hideBalances, language)}
                   </span>
                 </div>
               </button>
@@ -451,11 +499,11 @@ export function GoalsScreen({
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-4">
           <form onSubmit={handleCreateSubmit} className="w-full max-w-lg space-y-3.5 rounded-3xl bg-white p-5">
             <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold">{t.isId ? 'Buat target baru' : 'Create new goal'}</h2>
+              <h2 className="text-lg font-bold">{t.createNewGoalTitle}</h2>
               <button
                 type="button"
                 onClick={() => setCreateOpen(false)}
-                aria-label="Close"
+                aria-label={t.closeAria}
                 className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-[#F5F7F6]"
               >
                 <X className="h-5 w-5" aria-hidden="true" />
@@ -466,25 +514,25 @@ export function GoalsScreen({
               required
               value={gName}
               onChange={(e) => setGName(e.target.value)}
-              placeholder={t.isId ? 'Nama target (misal: Liburan Bali)' : 'Goal name (e.g. Trip to Georgia)'}
+              placeholder={t.goalNamePlaceholder}
               className="min-h-12 w-full rounded-xl border border-[#E3E8E5] bg-[#F5F7F6] px-3.5 outline-none focus-visible:border-[#047857]"
             />
             <input
               type="text"
               inputMode="numeric"
               required
-              value={gTarget ? new Intl.NumberFormat('id-ID').format(Number(gTarget)) : ''}
+              value={gTarget ? new Intl.NumberFormat(numLocale).format(Number(gTarget)) : ''}
               onChange={(e) => setGTarget(e.target.value.replace(/\D/g, ''))}
-              placeholder={t.isId ? 'Target nominal' : 'Target amount'}
+              placeholder={t.targetAmountPlaceholder}
               className="min-h-12 w-full rounded-xl border border-[#E3E8E5] bg-[#F5F7F6] px-3.5 font-bold outline-none focus-visible:border-[#047857]"
             />
             <div className="grid grid-cols-2 gap-2.5">
               <input
                 type="text"
                 inputMode="numeric"
-                value={gSaved ? new Intl.NumberFormat('id-ID').format(Number(gSaved)) : ''}
+                value={gSaved ? new Intl.NumberFormat(numLocale).format(Number(gSaved)) : ''}
                 onChange={(e) => setGSaved(e.target.value.replace(/\D/g, ''))}
-                placeholder={t.isId ? 'Saldo awal (opsional)' : 'Initial saved'}
+                placeholder={t.initialSavedPlaceholder}
                 className="min-h-12 w-full rounded-xl border border-[#E3E8E5] bg-[#F5F7F6] px-3.5 outline-none focus-visible:border-[#047857]"
               />
               <input
@@ -499,7 +547,7 @@ export function GoalsScreen({
               type="submit"
               className="min-h-12 w-full rounded-full bg-[#047857] font-semibold text-white"
             >
-              {t.isId ? 'Simpan target' : 'Save goal'}
+              {t.saveGoalBtn}
             </button>
           </form>
         </div>

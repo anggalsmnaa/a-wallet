@@ -15,7 +15,13 @@ import type {
   PentyTransaction,
   TransactionType,
 } from '../types/penty';
-import { formatMoney, useT } from '../i18n/translations';
+import {
+  formatMoney,
+  getCategoryName,
+  getNumberLocale,
+  getQuickAddChips,
+  useT,
+} from '../i18n/translations';
 import { getTodayISO, getMonthKey } from '../utils/format';
 import { CategoryIcon } from './CategoryIcon';
 
@@ -58,7 +64,8 @@ export function AddTransactionFlow({
   const [repeatMonthly, setRepeatMonthly] = useState(false);
   const [error, setError] = useState('');
 
-  const quickChips = currency === 'IDR' ? [10000, 50000, 100000] : [1000, 5000, 10000];
+  const quickChips = getQuickAddChips(currency);
+  const numLocale = getNumberLocale(currency, language);
 
   const resetForm = () => {
     setStep(1);
@@ -108,9 +115,9 @@ export function AddTransactionFlow({
     return {
       pct,
       left: Math.max(0, selectedCategory.monthlyBudget - totalAfter),
-      catName: t.isId ? selectedCategory.nameId : selectedCategory.name,
+      catName: getCategoryName(selectedCategory, language),
     };
-  }, [type, selectedCategory, date, transactions, t.isId]);
+  }, [type, selectedCategory, date, transactions, language]);
 
   const appendDigit = (d: string) => {
     setError('');
@@ -127,7 +134,7 @@ export function AddTransactionFlow({
 
   const handleStep1Next = () => {
     if (numericAmount <= 0) {
-      setError(t.isId ? 'Masukkan nominal lebih dari 0' : 'Enter an amount greater than 0');
+      setError(t.errAmountZero);
       return;
     }
     if (type === 'income') {
@@ -163,7 +170,7 @@ export function AddTransactionFlow({
             <button
               type="button"
               onClick={() => setStep((s) => (s - 1) as FlowStep)}
-              aria-label="Kembali"
+              aria-label={t.backAria}
               className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-[#F5F7F6]"
             >
               <ArrowLeft className="h-5 w-5" aria-hidden="true" />
@@ -177,7 +184,7 @@ export function AddTransactionFlow({
           <button
             type="button"
             onClick={() => dialogRef.current?.close()}
-            aria-label="Tutup"
+            aria-label={t.closeAria}
             className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-[#F5F7F6]"
           >
             <X className="h-5 w-5" aria-hidden="true" />
@@ -188,11 +195,9 @@ export function AddTransactionFlow({
         {step === 1 && (
           <div className="flex flex-1 flex-col">
             <h1 id="add-tx-title" className="text-2xl font-bold text-[#1C1B1B]">
-              {t.isId ? 'Masukkan nominal' : 'Enter amount'}
+              {t.enterAmountTitle}
             </h1>
-            <p className="mt-1 text-sm text-[#5A665F]">
-              {t.isId ? 'Berapa yang kamu keluarkan atau terima?' : 'How much did you spend or receive?'}
-            </p>
+            <p className="mt-1 text-sm text-[#5A665F]">{t.enterAmountSub}</p>
 
             {/* Expense / Income Toggle */}
             <div className="mt-5 grid grid-cols-2 gap-1.5 rounded-full bg-[#F5F7F6] p-1">
@@ -225,7 +230,7 @@ export function AddTransactionFlow({
                   error ? 'border-[#C4271B] text-[#C4271B]' : 'border-[#047857] text-[#1C1B1B]'
                 }`}
               >
-                {formatMoney(numericAmount, currency)}
+                {formatMoney(numericAmount, currency, false, language)}
               </div>
               {error && <p className="mt-2 text-xs font-semibold text-[#C4271B]">{error}</p>}
             </div>
@@ -239,7 +244,7 @@ export function AddTransactionFlow({
                   onClick={() => addQuick(val)}
                   className="rounded-full border border-[#E3E8E5] bg-[#F5F7F6] px-4 py-2 text-xs font-semibold text-[#3E4943] hover:border-[#047857] hover:bg-[#E8F5EF] hover:text-[#047857]"
                 >
-                  +{new Intl.NumberFormat(currency === 'IDR' ? 'id-ID' : 'en-US').format(val)}
+                  +{new Intl.NumberFormat(numLocale).format(val)}
                 </button>
               ))}
             </div>
@@ -267,10 +272,10 @@ export function AddTransactionFlow({
                 ))}
                 <button
                   type="button"
-                  onClick={() => appendDigit('000')}
+                  onClick={() => appendDigit(currency === 'IDR' ? '000' : '00')}
                   className="flex h-12 items-center justify-center rounded-2xl bg-[#F5F7F6] text-base font-semibold text-[#5A665F]"
                 >
-                  000
+                  {currency === 'IDR' ? '000' : '00'}
                 </button>
                 <button
                   type="button"
@@ -282,7 +287,7 @@ export function AddTransactionFlow({
                 <button
                   type="button"
                   onClick={() => setRawAmount((p) => p.slice(0, -1))}
-                  aria-label="Hapus"
+                  aria-label={t.deleteAria}
                   className="flex h-12 items-center justify-center rounded-2xl bg-[#F5F7F6] text-[#1C1B1B] active:bg-[#FEF3F2]"
                 >
                   <Delete className="h-5 w-5" aria-hidden="true" />
@@ -296,11 +301,9 @@ export function AddTransactionFlow({
         {step === 2 && (
           <div className="flex flex-1 flex-col overflow-hidden">
             <h1 id="add-tx-title" className="text-2xl font-bold text-[#1C1B1B]">
-              {t.isId ? 'Pilih kategori' : 'Choose category'}
+              {t.chooseCategoryTitle}
             </h1>
-            <p className="mt-1 text-sm text-[#5A665F]">
-              {t.isId ? 'Untuk keperluan apa transaksi ini?' : 'What was this transaction for?'}
-            </p>
+            <p className="mt-1 text-sm text-[#5A665F]">{t.chooseCategorySub}</p>
 
             <div className="mt-5 flex-1 space-y-2 overflow-y-auto pb-4">
               {categories.map((cat) => {
@@ -324,7 +327,7 @@ export function AddTransactionFlow({
                         <CategoryIcon name={cat.icon} className="h-5 w-5" />
                       </span>
                       <span className="text-[15px] font-semibold text-[#1C1B1B]">
-                        {t.isId ? cat.nameId : cat.name}
+                        {getCategoryName(cat, language)}
                       </span>
                     </div>
                     <span
@@ -355,20 +358,18 @@ export function AddTransactionFlow({
         {step === 3 && (
           <div className="flex flex-1 flex-col">
             <h1 id="add-tx-title" className="text-2xl font-bold text-[#1C1B1B]">
-              {t.isId ? 'Tambah detail' : 'Add details'}
+              {t.addDetailsTitle}
             </h1>
-            <p className="mt-1 text-sm text-[#5A665F]">
-              {t.isId ? 'Periksa kembali sebelum menyimpan' : 'Check everything before you save'}
-            </p>
+            <p className="mt-1 text-sm text-[#5A665F]">{t.addDetailsSub}</p>
 
             <div className="mt-6 space-y-4">
               {/* Amount summary + Change */}
               <div className="flex items-center justify-between rounded-2xl border border-[#E3E8E5] bg-[#F5F7F6] px-4 py-3.5">
                 <div>
-                  <p className="text-xs text-[#5A665F]">{t.isId ? 'Nominal' : 'Amount'}</p>
+                  <p className="text-xs text-[#5A665F]">{t.amountLabel}</p>
                   <p className="mt-0.5 text-lg font-bold tabular-nums text-[#1C1B1B]">
                     {type === 'expense' ? '-' : '+'}
-                    {formatMoney(numericAmount, currency)}
+                    {formatMoney(numericAmount, currency, false, language)}
                   </p>
                 </div>
                 <button
@@ -376,7 +377,7 @@ export function AddTransactionFlow({
                   onClick={() => setStep(1)}
                   className="text-xs font-semibold text-[#047857]"
                 >
-                  {t.isId ? 'Ubah' : 'Change'}
+                  {t.changeBtn}
                 </button>
               </div>
 
@@ -387,17 +388,17 @@ export function AddTransactionFlow({
                 className="flex w-full items-center justify-between rounded-2xl border border-[#E3E8E5] bg-white px-4 py-3.5 text-left"
               >
                 <span className="text-xs font-medium text-[#5A665F]">
-                  {t.isId ? 'Kategori' : 'Category'}
+                  {t.categoryLabel}
                 </span>
                 <span className="text-sm font-semibold text-[#1C1B1B]">
-                  {t.isId ? selectedCategory.nameId : selectedCategory.name} &rsaquo;
+                  {getCategoryName(selectedCategory, language)} &rsaquo;
                 </span>
               </button>
 
               {/* Date */}
               <div>
                 <label htmlFor="penty-date" className="mb-1.5 block text-xs font-semibold text-[#5A665F]">
-                  {t.isId ? 'Tanggal' : 'Date'}
+                  {t.dateLabel}
                 </label>
                 <input
                   id="penty-date"
@@ -411,14 +412,14 @@ export function AddTransactionFlow({
               {/* Note */}
               <div>
                 <label htmlFor="penty-note" className="mb-1.5 block text-xs font-semibold text-[#5A665F]">
-                  {t.isId ? 'Catatan (opsional)' : 'Note (optional)'}
+                  {t.noteOptionalLabel}
                 </label>
                 <input
                   id="penty-note"
                   type="text"
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
-                  placeholder={t.isId ? 'Misal: Makan siang tim' : 'e.g. Lunch with team'}
+                  placeholder={t.notePlaceholder}
                   className="min-h-12 w-full rounded-xl border border-[#E3E8E5] bg-[#F5F7F6] px-3.5 outline-none focus-visible:border-[#047857] focus-visible:bg-white"
                 />
               </div>
@@ -427,10 +428,10 @@ export function AddTransactionFlow({
               <label className="flex items-center justify-between rounded-2xl border border-[#E3E8E5] bg-white px-4 py-3.5">
                 <div>
                   <p className="text-sm font-semibold text-[#1C1B1B]">
-                    {t.isId ? 'Ulangi tiap bulan' : 'Repeat monthly'}
+                    {t.repeatMonthlyTitle}
                   </p>
                   <p className="text-xs text-[#5A665F]">
-                    {t.isId ? 'Cocok untuk kos, tagihan, dan langganan' : 'Great for rent, bills and subscriptions'}
+                    {t.repeatMonthlySub}
                   </p>
                 </div>
                 <input
@@ -448,7 +449,7 @@ export function AddTransactionFlow({
                 onClick={handleSave}
                 className="min-h-13 w-full rounded-full bg-[#047857] text-base font-semibold text-white hover:bg-[#065F46]"
               >
-                {t.isId ? 'Simpan transaksi' : 'Save transaction'}
+                {t.saveTxBtn}
               </button>
             </div>
           </div>
@@ -461,34 +462,33 @@ export function AddTransactionFlow({
               <Check className="h-10 w-10" aria-hidden="true" />
             </div>
             <h1 id="add-tx-title" className="mt-5 text-2xl font-bold text-[#1C1B1B]">
-              {t.isId ? 'Transaksi tersimpan' : 'Transaction saved'}
+              {t.txSavedTitle}
             </h1>
             <p className="mt-1.5 text-sm text-[#5A665F]">
-              {formatMoney(numericAmount, currency)}{' '}
-              {t.isId ? 'ditambahkan ke' : 'was added to'}{' '}
-              {t.isId ? selectedCategory.nameId : selectedCategory.name}.
+              {formatMoney(numericAmount, currency, false, language)} {t.addedToWord}{' '}
+              {getCategoryName(selectedCategory, language)}.
             </p>
 
             <div className="mt-6 divide-y divide-[#E3E8E5] rounded-2xl border border-[#E3E8E5] bg-white text-left text-sm">
               <div className="flex justify-between px-4 py-3">
-                <span className="text-[#5A665F]">{t.isId ? 'Nominal' : 'Amount'}</span>
+                <span className="text-[#5A665F]">{t.amountLabel}</span>
                 <span className="font-bold tabular-nums">
                   {type === 'expense' ? '-' : '+'}
-                  {formatMoney(numericAmount, currency)}
+                  {formatMoney(numericAmount, currency, false, language)}
                 </span>
               </div>
               <div className="flex justify-between px-4 py-3">
-                <span className="text-[#5A665F]">{t.isId ? 'Kategori' : 'Category'}</span>
-                <span className="font-semibold">{t.isId ? selectedCategory.nameId : selectedCategory.name}</span>
+                <span className="text-[#5A665F]">{t.categoryLabel}</span>
+                <span className="font-semibold">{getCategoryName(selectedCategory, language)}</span>
               </div>
               {note && (
                 <div className="flex justify-between px-4 py-3">
-                  <span className="text-[#5A665F]">{t.isId ? 'Catatan' : 'Note'}</span>
+                  <span className="text-[#5A665F]">{t.noteLabel}</span>
                   <span className="font-semibold">{note}</span>
                 </div>
               )}
               <div className="flex justify-between px-4 py-3">
-                <span className="text-[#5A665F]">{t.isId ? 'Tanggal' : 'Date'}</span>
+                <span className="text-[#5A665F]">{t.dateLabel}</span>
                 <span className="font-semibold">{date}</span>
               </div>
             </div>
@@ -498,12 +498,10 @@ export function AddTransactionFlow({
                 <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-[#CC6F2C]" aria-hidden="true" />
                 <div>
                   <p className="text-sm font-bold text-[#1C1B1B]">
-                    {budgetWarning.pct}% {t.isId ? 'anggaran' : 'of your'} {budgetWarning.catName}{' '}
-                    {t.isId ? 'terpakai' : 'budget used'}
+                    {budgetWarning.pct}% · {budgetWarning.catName}
                   </p>
                   <p className="mt-0.5 text-xs text-[#3E4943]">
-                    {t.isId ? 'Sisa' : 'You have'} {formatMoney(budgetWarning.left, currency)}{' '}
-                    {t.isId ? 'untuk sisa bulan ini.' : 'left for this month.'}
+                    {formatMoney(budgetWarning.left, currency, false, language)} {t.leftWord}
                   </p>
                 </div>
               </div>
@@ -515,14 +513,14 @@ export function AddTransactionFlow({
                 onClick={() => dialogRef.current?.close()}
                 className="min-h-13 w-full rounded-full bg-[#047857] text-base font-semibold text-white hover:bg-[#065F46]"
               >
-                {t.isId ? 'Selesai' : 'Done'}
+                {t.doneBtn}
               </button>
               <button
                 type="button"
                 onClick={resetForm}
                 className="min-h-10 w-full text-sm font-semibold text-[#047857]"
               >
-                {t.isId ? 'Tambah transaksi lagi' : 'Add another transaction'}
+                {t.addAnotherTx}
               </button>
             </div>
           </div>

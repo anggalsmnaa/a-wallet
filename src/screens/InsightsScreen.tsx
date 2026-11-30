@@ -6,7 +6,12 @@ import type {
   PentyCategory,
   PentyTransaction,
 } from '../types/penty';
-import { formatMoney, formatShortMoney, useT } from '../i18n/translations';
+import {
+  formatMoney,
+  formatShortMoney,
+  getCategoryName,
+  useT,
+} from '../i18n/translations';
 import { formatMonthTitle, getMonthKey, getTodayISO } from '../utils/format';
 
 interface InsightsScreenProps {
@@ -92,7 +97,7 @@ export function InsightsScreen({
     for (let i = 5; i >= 0; i--) {
       const d = new Date(base.getFullYear(), base.getMonth() - i, 1);
       const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-      const label = new Intl.DateTimeFormat(t.isId ? 'id-ID' : 'en-US', { month: 'short' }).format(d);
+      const label = new Intl.DateTimeFormat(t.locale, { month: 'short' }).format(d);
       const amount = transactions
         .filter((tx) => tx.type === 'expense' && getMonthKey(tx.date) === key)
         .reduce((a, b) => a + b.amount, 0);
@@ -100,7 +105,7 @@ export function InsightsScreen({
     }
     const max = Math.max(1, ...bars.map((b) => b.amount));
     return { bars, max };
-  }, [transactions, activeMonthKey, t.isId]);
+  }, [transactions, activeMonthKey, t.locale]);
 
   const topCategory = breakdown[0];
   const daysElapsed = Math.max(1, new Date(getTodayISO()).getDate());
@@ -140,17 +145,17 @@ export function InsightsScreen({
           <button
             type="button"
             onClick={() => setMonthOffset((m) => m - 1)}
-            aria-label="Bulan sebelumnya"
+            aria-label={t.prevMonthAria}
             className="flex h-9 w-9 items-center justify-center rounded-full border border-[#E3E8E5] bg-[#F5F7F6]"
           >
             <ChevronLeft className="h-4 w-4" aria-hidden="true" />
           </button>
-          <span className="text-sm font-bold text-[#1C1B1B]">{formatMonthTitle(activeMonthKey)}</span>
+          <span className="text-sm font-bold text-[#1C1B1B]">{formatMonthTitle(activeMonthKey, language)}</span>
           <button
             type="button"
             onClick={() => setMonthOffset((m) => Math.min(0, m + 1))}
             disabled={monthOffset >= 0}
-            aria-label="Bulan berikutnya"
+            aria-label={t.nextMonthAria}
             className="flex h-9 w-9 items-center justify-center rounded-full border border-[#E3E8E5] bg-[#F5F7F6] disabled:opacity-40"
           >
             <ChevronRight className="h-4 w-4" aria-hidden="true" />
@@ -160,16 +165,14 @@ export function InsightsScreen({
 
       {/* Total Spent Hero Card */}
       <section className="rounded-3xl bg-[#047857] p-5 text-white">
-        <p className="text-xs font-medium text-white/80">
-          {t.isId ? 'Total pengeluaran' : 'Total spent'}
-        </p>
+        <p className="text-xs font-medium text-white/80">{t.totalSpent}</p>
         <p className="mt-1 text-[28px] font-bold tabular-nums">
-          {formatMoney(totalSpent, currency, hideBalances)}
+          {formatMoney(totalSpent, currency, hideBalances, language)}
         </p>
         <p className="mt-2 text-xs text-white/80">
-          {t.isId ? 'Rata-rata' : 'About'}{' '}
-          {formatShortMoney(Math.round(totalSpent / daysElapsed), currency, hideBalances)}{' '}
-          {t.isId ? `/ hari · ${daysElapsed} hari berjalan` : `a day · ${daysElapsed} days so far`}
+          {t.aboutWord}{' '}
+          {formatShortMoney(Math.round(totalSpent / daysElapsed), currency, hideBalances, language)}{' '}
+          {t.perDaySuffix} · {daysElapsed} {t.daysSoFarSuffix}
         </p>
       </section>
 
@@ -179,12 +182,10 @@ export function InsightsScreen({
           <Lightbulb className="mt-0.5 h-5 w-5 shrink-0 text-[#CC6F2C]" aria-hidden="true" />
           <div>
             <p className="text-[11px] font-bold uppercase tracking-wider text-[#CC6F2C]">
-              TOP INSIGHT
+              {t.topInsightBadge}
             </p>
             <p className="mt-0.5 text-xs font-medium text-[#1C1B1B]">
-              {t.isId
-                ? `Pengeluaran terbesarmu ada di ${topCategory.nameId} (${topCategory.pct}% dari total pengeluaran).`
-                : `Your biggest spending category is ${topCategory.name} (${topCategory.pct}% of total spending).`}
+              {getCategoryName(topCategory, language)} ({topCategory.pct}%)
             </p>
           </div>
         </div>
@@ -217,9 +218,7 @@ export function InsightsScreen({
         </div>
 
         {breakdown.length === 0 ? (
-          <p className="py-8 text-center text-xs text-[#5A665F]">
-            {t.isId ? 'Belum ada pengeluaran pada periode ini.' : 'No expenses in this period yet.'}
-          </p>
+          <p className="py-8 text-center text-xs text-[#5A665F]">{t.noExpensesPeriod}</p>
         ) : viewMode === 'chart' ? (
           <div className="mt-4 flex flex-col items-center gap-4 sm:flex-row">
             <div className="relative flex h-36 w-36 shrink-0 items-center justify-center">
@@ -241,7 +240,7 @@ export function InsightsScreen({
               </svg>
               <div className="absolute text-center">
                 <p className="text-base font-bold text-[#1C1B1B]">{breakdown.length}</p>
-                <p className="text-[10px] text-[#5A665F]">{t.isId ? 'kategori' : 'categories'}</p>
+                <p className="text-[10px] text-[#5A665F]">{t.categoriesWord}</p>
               </div>
             </div>
 
@@ -250,7 +249,7 @@ export function InsightsScreen({
                 <div key={item.id} className="flex items-center justify-between text-xs">
                   <span className="flex items-center gap-2 text-[#3E4943]">
                     <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: item.color }} />
-                    <span>{t.isId ? item.nameId : item.name}</span>
+                    <span>{getCategoryName(item, language)}</span>
                   </span>
                   <span className="font-bold tabular-nums text-[#1C1B1B]">{item.pct}%</span>
                 </div>
@@ -263,10 +262,10 @@ export function InsightsScreen({
               <div key={item.id}>
                 <div className="flex justify-between text-xs">
                   <span className="font-semibold text-[#1C1B1B]">
-                    {t.isId ? item.nameId : item.name}
+                    {getCategoryName(item, language)}
                   </span>
                   <span className="font-bold tabular-nums text-[#1C1B1B]">
-                    {formatMoney(item.spent, currency, hideBalances)}{' '}
+                    {formatMoney(item.spent, currency, hideBalances, language)}{' '}
                     <span className="font-normal text-[#5A665F]">({item.pct}%)</span>
                   </span>
                 </div>
@@ -284,9 +283,7 @@ export function InsightsScreen({
 
       {/* Monthly Bar Chart */}
       <section className="rounded-2xl border border-[#E3E8E5] bg-white p-4">
-        <h2 className="text-sm font-bold text-[#1C1B1B]">
-          {t.isId ? 'Perbandingan 6 bulan terakhir' : 'Last 6 months comparison'}
-        </h2>
+        <h2 className="text-sm font-bold text-[#1C1B1B]">{t.last6Months}</h2>
         <div className="mt-4 flex h-32 items-end justify-between gap-2 px-1">
           {monthlyBars.bars.map((bar) => {
             const heightPct = Math.max(8, Math.round((bar.amount / monthlyBars.max) * 100));

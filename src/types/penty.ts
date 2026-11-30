@@ -13,9 +13,11 @@ export type CategoryIconKey =
   | 'package';
 
 export interface PentyUser {
+  username?: string;
+  password?: string;
   fullName: string;
-  email: string;
-  phone: string;
+  email?: string;
+  phone?: string;
   pin: string;
   biometricsEnabled: boolean;
   notificationsEnabled: boolean;

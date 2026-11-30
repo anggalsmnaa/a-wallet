@@ -81,8 +81,8 @@ export function HomeScreen({
   const budgetPct = monthlyBudget > 0 ? Math.min(100, Math.round((monthExpense / monthlyBudget) * 100)) : 0;
   const budgetLeft = Math.max(0, monthlyBudget - monthExpense);
 
-  const firstName = user?.fullName?.split(' ')[0] || 'User';
-  const initials = (user?.fullName || 'TY')
+  const firstName = user?.fullName?.split(' ')[0] || user?.username || 'User';
+  const initials = (user?.fullName || user?.username || 'TY')
     .split(' ')
     .map((w) => w[0])
     .join('')

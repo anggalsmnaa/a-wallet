@@ -42,12 +42,12 @@ export function ProfileScreen({
   const t = useT(language);
   const [editing, setEditing] = useState(false);
   const [nameDraft, setNameDraft] = useState(user?.fullName ?? '');
-  const [phoneDraft, setPhoneDraft] = useState(user?.phone ?? '');
+  const [usernameDraft, setUsernameDraft] = useState(user?.username ?? '');
   const [langPickerOpen, setLangPickerOpen] = useState(false);
   const [currPickerOpen, setCurrPickerOpen] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  const initials = (user?.fullName || 'TY')
+  const initials = (user?.fullName || user?.username || 'TY')
     .split(' ')
     .map((w) => w[0])
     .join('')
@@ -59,7 +59,11 @@ export function ProfileScreen({
 
   const handleSaveEdit = (e: React.FormEvent) => {
     e.preventDefault();
-    onUpdateUser({ fullName: nameDraft.trim() || user?.fullName, phone: phoneDraft.trim() || user?.phone });
+    const cleanUser = usernameDraft.trim().replace(/\s+/g, '');
+    onUpdateUser({
+      fullName: nameDraft.trim() || cleanUser || user?.fullName,
+      username: cleanUser || user?.username,
+    });
     setEditing(false);
   };
 
@@ -88,10 +92,10 @@ export function ProfileScreen({
               className="min-h-11 w-full rounded-xl border border-[#E3E8E5] bg-[#F5F7F6] px-3 outline-none focus-visible:border-[#047857]"
             />
             <input
-              type="tel"
-              value={phoneDraft}
-              onChange={(e) => setPhoneDraft(e.target.value)}
-              placeholder={t.phoneNumber}
+              type="text"
+              value={usernameDraft}
+              onChange={(e) => setUsernameDraft(e.target.value)}
+              placeholder={t.username}
               className="min-h-11 w-full rounded-xl border border-[#E3E8E5] bg-[#F5F7F6] px-3 outline-none focus-visible:border-[#047857]"
             />
             <div className="flex gap-2">
@@ -117,15 +121,17 @@ export function ProfileScreen({
                 {initials}
               </div>
               <div>
-                <p className="font-bold text-[#1C1B1B]">{user?.fullName || t.guestName}</p>
-                <p className="text-xs text-[#5A665F]">{user?.phone || '+62 812 3456 7890'}</p>
+                <p className="font-bold text-[#1C1B1B]">{user?.fullName || user?.username || t.guestName}</p>
+                <p className="text-xs text-[#5A665F]">
+                  {user?.username ? `@${user.username}` : user?.phone || '@tallyo'}
+                </p>
               </div>
             </div>
             <button
               type="button"
               onClick={() => {
                 setNameDraft(user?.fullName ?? '');
-                setPhoneDraft(user?.phone ?? '');
+                setUsernameDraft(user?.username ?? '');
                 setEditing(true);
               }}
               className="rounded-full bg-[#E8F5EF] px-3.5 py-1.5 text-xs font-semibold text-[#047857]"

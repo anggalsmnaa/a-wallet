@@ -3,6 +3,8 @@ import {
   ArrowLeft,
   Check,
   Delete,
+  Eye,
+  EyeOff,
   Fingerprint,
   Info,
   Lock,
@@ -28,14 +30,20 @@ export function OnboardingFlow({
   onComplete,
 }: OnboardingFlowProps) {
   const t = useT(language);
-  const defaultCode =
-    LANGUAGE_OPTIONS.find((opt) => opt.code === language)?.defaultPhoneCode ?? '+62';
 
   const [step, setStep] = useState<Step>('language');
-  const [fullName, setFullName] = useState(existingUser?.fullName ?? '');
-  const [email, setEmail] = useState(existingUser?.email ?? '');
-  const [countryCode, setCountryCode] = useState(defaultCode);
-  const [phone, setPhone] = useState(existingUser?.phone?.replace(/^\+\d+\s*/, '') ?? '');
+  const [username, setUsername] = useState(existingUser?.username ?? '');
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+
+  // Login state
+  const [loginUsername, setLoginUsername] = useState(existingUser?.username ?? '');
+  const [loginPassword, setLoginPassword] = useState('');
+  const [showLoginPassword, setShowLoginPassword] = useState(false);
+  const [loginWithPin, setLoginWithPin] = useState(false);
+
   const [agreed, setAgreed] = useState(true);
   const [pin, setPin] = useState('');
   const [loginPin, setLoginPin] = useState('');
@@ -46,16 +54,17 @@ export function OnboardingFlow({
   const handleSignupNext = (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    if (!fullName.trim()) {
-      setError(t.errNameRequired);
+    const cleanUser = username.trim();
+    if (cleanUser.length < 3 || /\s/.test(cleanUser)) {
+      setError(t.errUsernameInvalid);
       return;
     }
-    if (!email.includes('@') || !email.includes('.')) {
-      setError(t.errEmailInvalid);
+    if (password.length < 6) {
+      setError(t.errPasswordShort);
       return;
     }
-    if (phone.replace(/\D/g, '').length < 8) {
-      setError(t.errPhoneInvalid);
+    if (password !== confirmPassword) {
+      setError(t.errPasswordMismatch);
       return;
     }
     if (!agreed) {
@@ -64,6 +73,39 @@ export function OnboardingFlow({
     }
     setPin('');
     setStep('pin');
+  };
+
+  const handlePasswordLogin = (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    const cleanUser = loginUsername.trim();
+    if (cleanUser.length < 3 || /\s/.test(cleanUser)) {
+      setError(t.errUsernameInvalid);
+      return;
+    }
+    if (loginPassword.length < 6) {
+      setError(t.errPasswordShort);
+      return;
+    }
+
+    if (
+      existingUser?.username &&
+      existingUser?.password &&
+      (cleanUser.toLowerCase() !== existingUser.username.toLowerCase() ||
+        loginPassword !== existingUser.password)
+    ) {
+      setError(t.errLoginFailed);
+      return;
+    }
+
+    onComplete({
+      username: existingUser?.username || cleanUser,
+      password: existingUser?.password || loginPassword,
+      fullName: existingUser?.fullName || cleanUser,
+      pin: existingUser?.pin || '1234',
+      biometricsEnabled: existingUser?.biometricsEnabled ?? true,
+      notificationsEnabled: true,
+    });
   };
 
   const handlePinDigit = (digit: string, isLogin = false) => {
@@ -75,10 +117,11 @@ export function OnboardingFlow({
       if (next.length === 4) {
         const expectedPin = existingUser?.pin || '1234';
         if (next === expectedPin) {
+          const fallbackUser = existingUser?.username || 'asepjoko1234';
           onComplete({
-            fullName: existingUser?.fullName || 'Angga',
-            email: existingUser?.email || 'user@tallyo.app',
-            phone: existingUser?.phone || `${countryCode} ${phone || '812 3456 7890'}`,
+            username: fallbackUser,
+            password: existingUser?.password,
+            fullName: existingUser?.fullName || fallbackUser,
             pin: expectedPin,
             biometricsEnabled: existingUser?.biometricsEnabled ?? true,
             notificationsEnabled: true,
@@ -111,10 +154,11 @@ export function OnboardingFlow({
   };
 
   const finishAllSet = () => {
+    const cleanUser = username.trim() || 'asepjoko1234';
     onComplete({
-      fullName: fullName.trim() || 'User',
-      email: email.trim() || 'user@tallyo.app',
-      phone: `${countryCode} ${phone.trim() || '812 3456 7890'}`,
+      username: cleanUser,
+      password: password || undefined,
+      fullName: cleanUser,
       pin: pin || '1234',
       biometricsEnabled,
       notificationsEnabled: true,
@@ -145,10 +189,7 @@ export function OnboardingFlow({
                 <button
                   key={opt.code}
                   type="button"
-                  onClick={() => {
-                    onSelectLanguage(opt.code, true);
-                    setCountryCode(opt.defaultPhoneCode);
-                  }}
+                  onClick={() => onSelectLanguage(opt.code, true)}
                   className={`flex w-full items-center justify-between rounded-2xl border p-4 text-left transition-colors ${
                     active
                       ? 'border-[#047857] bg-[#E8F5EF]/50'
@@ -240,6 +281,8 @@ export function OnboardingFlow({
               onClick={() => {
                 setError('');
                 setLoginPin('');
+                setLoginPassword('');
+                setLoginWithPin(false);
                 setStep('login');
               }}
               className="min-h-13 w-full rounded-full border border-[#047857] bg-white text-base font-semibold text-[#047857] hover:bg-[#E8F5EF]"
@@ -250,9 +293,8 @@ export function OnboardingFlow({
               type="button"
               onClick={() => {
                 onComplete({
+                  username: 'guest',
                   fullName: t.guestName,
-                  email: 'guest@tallyo.app',
-                  phone: `${countryCode} 812 0000 0000`,
                   pin: '1234',
                   biometricsEnabled: false,
                   notificationsEnabled: true,
@@ -266,7 +308,7 @@ export function OnboardingFlow({
         </div>
       )}
 
-      {/* STEP 3A: CREATE ACCOUNT */}
+      {/* STEP 3A: CREATE ACCOUNT (USERNAME + PASSWORD + CONFIRM PASSWORD) */}
       {step === 'signup' && (
         <form onSubmit={handleSignupNext} className="flex flex-1 flex-col pt-2" noValidate>
           <button
@@ -283,64 +325,80 @@ export function OnboardingFlow({
 
           <div className="mt-6 space-y-4">
             <div>
-              <label htmlFor="ob-name" className="mb-1.5 block text-xs font-semibold text-[#3E4943]">
-                {t.fullName}
+              <label htmlFor="ob-username" className="mb-1.5 block text-xs font-semibold text-[#3E4943]">
+                {t.username}
               </label>
               <input
-                id="ob-name"
+                id="ob-username"
                 type="text"
+                autoComplete="username"
+                autoCapitalize="none"
+                spellCheck={false}
                 required
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                placeholder={t.fullNamePlaceholder}
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                placeholder={t.usernamePlaceholder}
                 className="min-h-12 w-full rounded-xl border border-[#E3E8E5] bg-[#F5F7F6] px-3.5 outline-none focus-visible:border-[#047857] focus-visible:bg-white"
               />
             </div>
 
             <div>
-              <label htmlFor="ob-email" className="mb-1.5 block text-xs font-semibold text-[#3E4943]">
-                {t.emailAddress}
+              <label htmlFor="ob-password" className="mb-1.5 block text-xs font-semibold text-[#3E4943]">
+                {t.password}
               </label>
-              <input
-                id="ob-email"
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="name@example.com"
-                className="min-h-12 w-full rounded-xl border border-[#E3E8E5] bg-[#F5F7F6] px-3.5 outline-none focus-visible:border-[#047857] focus-visible:bg-white"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="ob-phone" className="mb-1.5 block text-xs font-semibold text-[#3E4943]">
-                {t.phoneNumber}
-              </label>
-              <div className="flex gap-2">
-                <select
-                  aria-label={t.countryCodeAria}
-                  value={countryCode}
-                  onChange={(e) => setCountryCode(e.target.value)}
-                  className="min-h-12 rounded-xl border border-[#E3E8E5] bg-[#F5F7F6] px-3 text-sm font-semibold outline-none focus-visible:border-[#047857]"
-                >
-                  <option value="+62">+62</option>
-                  <option value="+1">+1</option>
-                  <option value="+33">+33</option>
-                  <option value="+49">+49</option>
-                  <option value="+34">+34</option>
-                  <option value="+374">+374</option>
-                  <option value="+65">+65</option>
-                </select>
+              <div className="relative">
                 <input
-                  id="ob-phone"
-                  type="tel"
-                  inputMode="tel"
+                  id="ob-password"
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete="new-password"
                   required
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="812 3456 7890"
-                  className="min-h-12 flex-1 rounded-xl border border-[#E3E8E5] bg-[#F5F7F6] px-3.5 outline-none focus-visible:border-[#047857] focus-visible:bg-white"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder={t.passwordPlaceholder}
+                  className="min-h-12 w-full rounded-xl border border-[#E3E8E5] bg-[#F5F7F6] pl-3.5 pr-12 outline-none focus-visible:border-[#047857] focus-visible:bg-white"
                 />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((s) => !s)}
+                  aria-label={showPassword ? t.hidePasswordAria : t.showPasswordAria}
+                  className="absolute right-1.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-[#5A665F] hover:text-[#1C1B1B]"
+                >
+                  {showPassword ? (
+                    <EyeOff className="h-4.5 w-4.5" aria-hidden="true" />
+                  ) : (
+                    <Eye className="h-4.5 w-4.5" aria-hidden="true" />
+                  )}
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="ob-confirm-password" className="mb-1.5 block text-xs font-semibold text-[#3E4943]">
+                {t.confirmPassword}
+              </label>
+              <div className="relative">
+                <input
+                  id="ob-confirm-password"
+                  type={showConfirmPassword ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  required
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder={t.confirmPasswordPlaceholder}
+                  className="min-h-12 w-full rounded-xl border border-[#E3E8E5] bg-[#F5F7F6] pl-3.5 pr-12 outline-none focus-visible:border-[#047857] focus-visible:bg-white"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowConfirmPassword((s) => !s)}
+                  aria-label={showConfirmPassword ? t.hidePasswordAria : t.showPasswordAria}
+                  className="absolute right-1.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-[#5A665F] hover:text-[#1C1B1B]"
+                >
+                  {showConfirmPassword ? (
+                    <EyeOff className="h-4.5 w-4.5" aria-hidden="true" />
+                  ) : (
+                    <Eye className="h-4.5 w-4.5" aria-hidden="true" />
+                  )}
+                </button>
               </div>
             </div>
 
@@ -372,7 +430,7 @@ export function OnboardingFlow({
         </form>
       )}
 
-      {/* STEP 3B: LOG IN (PHONE + PIN KEYPAD) */}
+      {/* STEP 3B: LOG IN (USERNAME + PASSWORD OR QUICK PIN) */}
       {step === 'login' && (
         <div className="flex flex-1 flex-col pt-2">
           <button
@@ -384,75 +442,172 @@ export function OnboardingFlow({
             <ArrowLeft className="h-5 w-5" aria-hidden="true" />
           </button>
 
-          <div className="mt-4 text-center">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#E8F5EF] text-[#047857]">
-              <Lock className="h-6 w-6" aria-hidden="true" />
+          {!loginWithPin ? (
+            <form onSubmit={handlePasswordLogin} className="flex flex-1 flex-col" noValidate>
+              <h1 className="mt-4 text-[26px] font-bold text-[#1C1B1B]">{t.logIn}</h1>
+              <p className="mt-1 text-sm text-[#5A665F]">{t.logInSub}</p>
+
+              <div className="mt-6 space-y-4">
+                <div>
+                  <label htmlFor="login-username" className="mb-1.5 block text-xs font-semibold text-[#3E4943]">
+                    {t.username}
+                  </label>
+                  <input
+                    id="login-username"
+                    type="text"
+                    autoComplete="username"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    required
+                    value={loginUsername}
+                    onChange={(e) => setLoginUsername(e.target.value)}
+                    placeholder={t.usernamePlaceholder}
+                    className="min-h-12 w-full rounded-xl border border-[#E3E8E5] bg-[#F5F7F6] px-3.5 outline-none focus-visible:border-[#047857] focus-visible:bg-white"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="login-password" className="mb-1.5 block text-xs font-semibold text-[#3E4943]">
+                    {t.password}
+                  </label>
+                  <div className="relative">
+                    <input
+                      id="login-password"
+                      type={showLoginPassword ? 'text' : 'password'}
+                      autoComplete="current-password"
+                      required
+                      value={loginPassword}
+                      onChange={(e) => setLoginPassword(e.target.value)}
+                      placeholder={t.passwordPlaceholder}
+                      className="min-h-12 w-full rounded-xl border border-[#E3E8E5] bg-[#F5F7F6] pl-3.5 pr-12 outline-none focus-visible:border-[#047857] focus-visible:bg-white"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowLoginPassword((s) => !s)}
+                      aria-label={showLoginPassword ? t.hidePasswordAria : t.showPasswordAria}
+                      className="absolute right-1.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-[#5A665F] hover:text-[#1C1B1B]"
+                    >
+                      {showLoginPassword ? (
+                        <EyeOff className="h-4.5 w-4.5" aria-hidden="true" />
+                      ) : (
+                        <Eye className="h-4.5 w-4.5" aria-hidden="true" />
+                      )}
+                    </button>
+                  </div>
+                </div>
+
+                {error && (
+                  <p role="alert" className="rounded-xl bg-[#FEF3F2] px-3.5 py-2.5 text-xs font-semibold text-[#C4271B]">
+                    {error}
+                  </p>
+                )}
+              </div>
+
+              <div className="mt-auto space-y-3 pt-6">
+                <button
+                  type="submit"
+                  className="min-h-13 w-full rounded-full bg-[#047857] text-base font-semibold text-white hover:bg-[#065F46]"
+                >
+                  {t.logIn}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setError('');
+                    setLoginPin('');
+                    setLoginWithPin(true);
+                  }}
+                  className="min-h-10 w-full text-xs font-semibold text-[#047857]"
+                >
+                  {t.orLoginWithPin}
+                </button>
+              </div>
+            </form>
+          ) : (
+            <div className="flex flex-1 flex-col">
+              <div className="mt-4 text-center">
+                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#E8F5EF] text-[#047857]">
+                  <Lock className="h-6 w-6" aria-hidden="true" />
+                </div>
+                <h1 className="mt-3 text-2xl font-bold text-[#1C1B1B]">{t.logIn}</h1>
+                <p className="mt-1 text-sm text-[#5A665F]">
+                  {existingUser?.username ? `@${existingUser.username}` : 'PIN 4 digit'}
+                </p>
+
+                {/* 4 PIN dots */}
+                <div className="mt-6 flex justify-center gap-4">
+                  {[0, 1, 2, 3].map((i) => (
+                    <span
+                      key={i}
+                      className={`h-4 w-4 rounded-full border-2 transition-colors ${
+                        i < loginPin.length
+                          ? 'border-[#047857] bg-[#047857]'
+                          : 'border-[#E3E8E5] bg-[#F5F7F6]'
+                      }`}
+                    />
+                  ))}
+                </div>
+
+                {error && (
+                  <p role="alert" className="mt-4 rounded-xl bg-[#FEF3F2] px-3.5 py-2 text-xs font-semibold text-[#C4271B]">
+                    {error}
+                  </p>
+                )}
+              </div>
+
+              <div className="mt-auto space-y-4 pt-6">
+                <div className="grid grid-cols-3 gap-3">
+                  {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((d) => (
+                    <button
+                      key={d}
+                      type="button"
+                      onClick={() => handlePinDigit(d, true)}
+                      className="flex h-14 items-center justify-center rounded-2xl bg-[#F5F7F6] text-xl font-bold text-[#1C1B1B] hover:bg-[#E8F5EF]"
+                    >
+                      {d}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAttempts(0);
+                      setError('');
+                      setStep('signup');
+                    }}
+                    className="flex h-14 items-center justify-center rounded-2xl text-xs font-semibold text-[#047857]"
+                  >
+                    {t.resetBtn}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handlePinDigit('0', true)}
+                    className="flex h-14 items-center justify-center rounded-2xl bg-[#F5F7F6] text-xl font-bold text-[#1C1B1B] hover:bg-[#E8F5EF]"
+                  >
+                    0
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleBackspace(true)}
+                    aria-label={t.deleteAria}
+                    className="flex h-14 items-center justify-center rounded-2xl bg-[#F5F7F6] text-[#1C1B1B] hover:bg-[#FEF3F2]"
+                  >
+                    <Delete className="h-5 w-5" aria-hidden="true" />
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setError('');
+                    setLoginWithPin(false);
+                  }}
+                  className="min-h-10 w-full text-xs font-semibold text-[#047857]"
+                >
+                  {t.orLoginWithPassword}
+                </button>
+              </div>
             </div>
-            <h1 className="mt-3 text-2xl font-bold text-[#1C1B1B]">{t.logIn}</h1>
-            <p className="mt-1 text-sm text-[#5A665F]">
-              {existingUser ? existingUser.phone : t.logInSub}
-            </p>
-
-            {/* 4 PIN dots */}
-            <div className="mt-6 flex justify-center gap-4">
-              {[0, 1, 2, 3].map((i) => (
-                <span
-                  key={i}
-                  className={`h-4 w-4 rounded-full border-2 transition-colors ${
-                    i < loginPin.length
-                      ? 'border-[#047857] bg-[#047857]'
-                      : 'border-[#E3E8E5] bg-[#F5F7F6]'
-                  }`}
-                />
-              ))}
-            </div>
-
-            {error && (
-              <p role="alert" className="mt-4 rounded-xl bg-[#FEF3F2] px-3.5 py-2 text-xs font-semibold text-[#C4271B]">
-                {error}
-              </p>
-            )}
-          </div>
-
-          {/* Numeric Keypad */}
-          <div className="mt-auto grid grid-cols-3 gap-3 pt-6">
-            {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((d) => (
-              <button
-                key={d}
-                type="button"
-                onClick={() => handlePinDigit(d, true)}
-                className="flex h-14 items-center justify-center rounded-2xl bg-[#F5F7F6] text-xl font-bold text-[#1C1B1B] hover:bg-[#E8F5EF]"
-              >
-                {d}
-              </button>
-            ))}
-            <button
-              type="button"
-              onClick={() => {
-                setAttempts(0);
-                setError('');
-                setStep('signup');
-              }}
-              className="flex h-14 items-center justify-center rounded-2xl text-xs font-semibold text-[#047857]"
-            >
-              {t.resetBtn}
-            </button>
-            <button
-              type="button"
-              onClick={() => handlePinDigit('0', true)}
-              className="flex h-14 items-center justify-center rounded-2xl bg-[#F5F7F6] text-xl font-bold text-[#1C1B1B] hover:bg-[#E8F5EF]"
-            >
-              0
-            </button>
-            <button
-              type="button"
-              onClick={() => handleBackspace(true)}
-              aria-label={t.deleteAria}
-              className="flex h-14 items-center justify-center rounded-2xl bg-[#F5F7F6] text-[#1C1B1B] hover:bg-[#FEF3F2]"
-            >
-              <Delete className="h-5 w-5" aria-hidden="true" />
-            </button>
-          </div>
+          )}
         </div>
       )}
 
@@ -591,9 +746,9 @@ export function OnboardingFlow({
 
           <div className="mt-6 divide-y divide-[#E3E8E5] rounded-2xl border border-[#E3E8E5] bg-white text-left text-sm">
             <div className="flex items-center justify-between px-4 py-3">
-              <span className="text-[#5A665F]">{t.phoneNumber}</span>
+              <span className="text-[#5A665F]">{t.username}</span>
               <span className="font-semibold text-[#1C1B1B]">
-                {countryCode} {phone || '812 3456 7890'}
+                @{username.trim() || 'asepjoko1234'}
               </span>
             </div>
             <div className="flex items-center justify-between px-4 py-3">

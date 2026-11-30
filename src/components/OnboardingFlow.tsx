@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import type { AppLanguage, PentyUser } from '../types/penty';
 import { LANGUAGE_OPTIONS, useT } from '../i18n/translations';
+import { TallyoLogo } from './TallyoLogo';
 
 interface OnboardingFlowProps {
   language: AppLanguage;
@@ -171,9 +172,7 @@ export function OnboardingFlow({
       {step === 'language' && (
         <div className="flex flex-1 flex-col pt-4">
           <div className="mb-6 flex items-center gap-2.5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#047857] text-lg font-extrabold text-white">
-              T
-            </div>
+            <TallyoLogo className="h-10 w-10 shrink-0" variant="emerald" />
             <span className="font-display text-xl font-extrabold text-[#1C1B1B]">Tallyo</span>
           </div>
 
@@ -254,9 +253,7 @@ export function OnboardingFlow({
           </button>
 
           <div className="mt-8 rounded-3xl bg-[#047857] p-6 text-white">
-            <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-white/15 text-2xl font-extrabold">
-              T
-            </div>
+            <TallyoLogo className="h-12 w-12" variant="glass" />
             <h1 className="mt-5 text-[28px] font-bold leading-tight">
               {t.welcomeHeroTitle}
             </h1>

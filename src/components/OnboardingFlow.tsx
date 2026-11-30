@@ -1,14 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   Check,
   Delete,
   Eye,
   EyeOff,
-  Fingerprint,
   Info,
   Lock,
-  ShieldCheck,
   Sparkles,
 } from 'lucide-react';
 import type { AppLanguage, PentyUser } from '../types/penty';
@@ -22,7 +20,19 @@ interface OnboardingFlowProps {
   onComplete: (user: Omit<PentyUser, 'memberSince' | 'familyCode'>) => void;
 }
 
-type Step = 'language' | 'welcome' | 'signup' | 'login' | 'pin' | 'biometrics' | 'allset';
+type Step = 'language' | 'welcome' | 'signup' | 'login' | 'pin' | 'allset';
+const ONBOARDING_STEP_KEY = 'tallyo:onboarding-step:v1';
+const VALID_STEPS: Step[] = ['language', 'welcome', 'signup', 'login', 'pin', 'allset'];
+
+function loadOnboardingStep(): Step {
+  try {
+    const saved = localStorage.getItem(ONBOARDING_STEP_KEY) as Step | null;
+    if (saved && VALID_STEPS.includes(saved)) return saved;
+  } catch {
+    // Ignore storage errors
+  }
+  return 'language';
+}
 
 export function OnboardingFlow({
   language,
@@ -37,7 +47,7 @@ export function OnboardingFlow({
   const initialFullName =
     existingUser?.username && existingUser.username !== 'guest' ? existingUser.fullName : '';
 
-  const [step, setStep] = useState<Step>('language');
+  const [step, setStep] = useState<Step>(loadOnboardingStep);
   const [fullName, setFullName] = useState(initialFullName);
   const [username, setUsername] = useState(initialUsername);
   const [password, setPassword] = useState('');
@@ -55,8 +65,23 @@ export function OnboardingFlow({
   const [pin, setPin] = useState('');
   const [loginPin, setLoginPin] = useState('');
   const [attempts, setAttempts] = useState(0);
-  const [biometricsEnabled, setBiometricsEnabled] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(ONBOARDING_STEP_KEY, step);
+    } catch {
+      // Ignore storage errors
+    }
+  }, [step]);
+
+  const clearSavedStep = () => {
+    try {
+      localStorage.removeItem(ONBOARDING_STEP_KEY);
+    } catch {
+      // Ignore storage errors
+    }
+  };
 
   const expectedLoginPin = existingUser?.pin || '123456';
 
@@ -111,12 +136,13 @@ export function OnboardingFlow({
       return;
     }
 
+    clearSavedStep();
     onComplete({
       username: existingUser?.username || cleanUser,
       password: existingUser?.password || loginPassword,
       fullName: existingUser?.fullName || cleanUser,
-      pin: existingUser?.pin || '1234',
-      biometricsEnabled: existingUser?.biometricsEnabled ?? true,
+      pin: existingUser?.pin || '123456',
+      biometricsEnabled: false,
       notificationsEnabled: true,
     });
   };
@@ -130,12 +156,13 @@ export function OnboardingFlow({
       if (next.length === expectedLoginPin.length) {
         if (next === expectedLoginPin) {
           const fallbackUser = existingUser?.username || 'asepjoko123';
+          clearSavedStep();
           onComplete({
             username: fallbackUser,
             password: existingUser?.password,
             fullName: existingUser?.fullName || fallbackUser,
             pin: expectedLoginPin,
-            biometricsEnabled: existingUser?.biometricsEnabled ?? true,
+            biometricsEnabled: false,
             notificationsEnabled: true,
           });
         } else {
@@ -156,7 +183,7 @@ export function OnboardingFlow({
     const next = pin + digit;
     setPin(next);
     if (next.length === 6) {
-      setTimeout(() => setStep('biometrics'), 180);
+      setTimeout(() => setStep('allset'), 180);
     }
   };
 
@@ -167,12 +194,13 @@ export function OnboardingFlow({
 
   const finishAllSet = () => {
     const cleanUser = username.trim() || 'asepjoko123';
+    clearSavedStep();
     onComplete({
       username: cleanUser,
       password: password || undefined,
       fullName: fullName.trim() || cleanUser,
       pin: pin || '123456',
-      biometricsEnabled,
+      biometricsEnabled: false,
       notificationsEnabled: true,
     });
   };
@@ -300,10 +328,11 @@ export function OnboardingFlow({
             <button
               type="button"
               onClick={() => {
+                clearSavedStep();
                 onComplete({
                   username: 'guest',
                   fullName: t.guestName,
-                  pin: '1234',
+                  pin: '123456',
                   biometricsEnabled: false,
                   notificationsEnabled: true,
                 });
@@ -696,70 +725,7 @@ export function OnboardingFlow({
         </div>
       )}
 
-      {/* STEP 5: ENABLE BIOMETRICS */}
-      {step === 'biometrics' && (
-        <div className="flex flex-1 flex-col pt-8 text-center">
-          <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-[#E8F5EF] text-[#047857]">
-            <Fingerprint className="h-10 w-10" aria-hidden="true" />
-          </div>
-          <h1 className="mt-6 text-2xl font-bold text-[#1C1B1B]">
-            {t.biometricsTitle}
-          </h1>
-          <p className="mt-2 text-sm text-[#5A665F]">
-            {t.biometricsSub}
-          </p>
-
-          <div className="mt-6 space-y-2.5 text-left">
-            <div className="flex items-center gap-3 rounded-2xl border border-[#E3E8E5] bg-[#F5F7F6] p-4">
-              <ShieldCheck className="h-5 w-5 text-[#047857]" aria-hidden="true" />
-              <div>
-                <p className="text-sm font-semibold text-[#1C1B1B]">
-                  {t.biometricsFastTitle}
-                </p>
-                <p className="text-xs text-[#5A665F]">
-                  {t.biometricsFastSub}
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center gap-3 rounded-2xl border border-[#E3E8E5] bg-[#F5F7F6] p-4">
-              <Lock className="h-5 w-5 text-[#047857]" aria-hidden="true" />
-              <div>
-                <p className="text-sm font-semibold text-[#1C1B1B]">
-                  {t.biometricsPrivateTitle}
-                </p>
-                <p className="text-xs text-[#5A665F]">
-                  {t.biometricsPrivateSub}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-auto space-y-2.5 pt-8">
-            <button
-              type="button"
-              onClick={() => {
-                setBiometricsEnabled(true);
-                setStep('allset');
-              }}
-              className="min-h-13 w-full rounded-full bg-[#047857] text-base font-semibold text-white hover:bg-[#065F46]"
-            >
-              {t.enableBiometricsBtn}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setBiometricsEnabled(false);
-                setStep('allset');
-              }}
-              className="min-h-11 w-full text-sm font-semibold text-[#5A665F]"
-            >
-              {t.maybeLaterBtn}
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* STEP 6: YOU'RE ALL SET! */}
+      {/* STEP 5: YOU'RE ALL SET! */}
       {step === 'allset' && (
         <div className="flex flex-1 flex-col pt-8 text-center">
           <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-[#047857] text-white">
@@ -783,9 +749,7 @@ export function OnboardingFlow({
             </div>
             <div className="flex items-center justify-between px-4 py-3">
               <span className="text-[#5A665F]">{t.security}</span>
-              <span className="font-semibold text-[#047857]">
-                ✓ PIN{biometricsEnabled ? ' + Face ID' : ''}
-              </span>
+              <span className="font-semibold text-[#047857]">✓ PIN</span>
             </div>
             <div className="flex items-center justify-between px-4 py-3">
               <span className="text-[#5A665F]">{t.notifications}</span>

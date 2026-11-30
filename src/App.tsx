@@ -11,6 +11,18 @@ import { InsightsScreen } from './screens/InsightsScreen';
 import { ProfileScreen } from './screens/ProfileScreen';
 
 type PentyTab = 'home' | 'history' | 'goals' | 'insights' | 'profile';
+const TAB_STORAGE_KEY = 'tallyo:active-tab:v1';
+const VALID_TABS: PentyTab[] = ['home', 'history', 'goals', 'insights', 'profile'];
+
+function loadSavedTab(): PentyTab {
+  try {
+    const saved = localStorage.getItem(TAB_STORAGE_KEY) as PentyTab | null;
+    if (saved && VALID_TABS.includes(saved)) return saved;
+  } catch {
+    // Ignore storage errors
+  }
+  return 'home';
+}
 
 export function App() {
   const {
@@ -32,12 +44,20 @@ export function App() {
   } = usePentyStore();
 
   const t = useT(state.language);
-  const [tab, setTab] = useState<PentyTab>('home');
+  const [tab, setTab] = useState<PentyTab>(loadSavedTab);
   const [addOpen, setAddOpen] = useState(false);
 
   useEffect(() => {
     document.documentElement.lang = state.language;
   }, [state.language]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(TAB_STORAGE_KEY, tab);
+    } catch {
+      // Ignore storage errors
+    }
+  }, [tab]);
 
   if (!state.onboardingDone) {
     return (

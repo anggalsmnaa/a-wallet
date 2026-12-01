@@ -18,11 +18,12 @@ interface OnboardingFlowProps {
   existingUser: PentyUser | null;
   onSelectLanguage: (lang: AppLanguage, syncCurrency: boolean) => void;
   onComplete: (user: Omit<PentyUser, 'memberSince' | 'familyCode'>) => void;
+  onResetCredentials: (newPassword: string, newPin: string) => void;
 }
 
-type Step = 'language' | 'welcome' | 'signup' | 'login' | 'pin' | 'allset';
+type Step = 'language' | 'welcome' | 'signup' | 'login' | 'recover' | 'pin' | 'allset';
 const ONBOARDING_STEP_KEY = 'tallyo:onboarding-step:v1';
-const VALID_STEPS: Step[] = ['language', 'welcome', 'signup', 'login', 'pin', 'allset'];
+const VALID_STEPS: Step[] = ['language', 'welcome', 'signup', 'login', 'recover', 'pin', 'allset'];
 
 function loadOnboardingStep(): Step {
   try {
@@ -39,8 +40,10 @@ export function OnboardingFlow({
   existingUser,
   onSelectLanguage,
   onComplete,
+  onResetCredentials,
 }: OnboardingFlowProps) {
   const t = useT(language);
+  const isId = language === 'id';
 
   const initialUsername =
     existingUser?.username && existingUser.username !== 'guest' ? existingUser.username : '';
@@ -66,6 +69,10 @@ export function OnboardingFlow({
   const [loginPin, setLoginPin] = useState('');
   const [attempts, setAttempts] = useState(0);
   const [error, setError] = useState('');
+  const [recoverUsername, setRecoverUsername] = useState(initialUsername);
+  const [recoverPassword, setRecoverPassword] = useState('');
+  const [recoverPin, setRecoverPin] = useState('');
+  const [recoverNotice, setRecoverNotice] = useState('');
 
   useEffect(() => {
     try {
@@ -190,6 +197,41 @@ export function OnboardingFlow({
   const handleBackspace = (isLogin = false) => {
     if (isLogin) setLoginPin((p) => p.slice(0, -1));
     else setPin((p) => p.slice(0, -1));
+  };
+
+  const handleRecoverSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    const cleanUser = recoverUsername.trim();
+    if (
+      existingUser?.username &&
+      cleanUser.toLowerCase() !== existingUser.username.toLowerCase()
+    ) {
+      setError(
+        isId
+          ? 'Username tidak cocok dengan akun yang tersimpan di perangkat ini.'
+          : 'Username does not match the account on this device.'
+      );
+      return;
+    }
+    if (recoverPassword.length < 6) {
+      setError(t.errPasswordShort);
+      return;
+    }
+    if (!/^\d{6}$/.test(recoverPin)) {
+      setError(t.errPin6Digits);
+      return;
+    }
+    onResetCredentials(recoverPassword, recoverPin);
+    setLoginPassword('');
+    setLoginPin('');
+    setAttempts(0);
+    setRecoverNotice(
+      isId
+        ? 'Password & PIN baru berhasil disimpan. Silakan masuk kembali.'
+        : 'New password & PIN saved. You can log in now.'
+    );
+    setStep('login');
   };
 
   const finishAllSet = () => {
@@ -549,6 +591,11 @@ export function OnboardingFlow({
                   </div>
                 </div>
 
+                {recoverNotice && (
+                  <p role="status" className="rounded-xl bg-[#FEF9C3] px-3.5 py-2.5 text-xs font-semibold text-[#111111]">
+                    {recoverNotice}
+                  </p>
+                )}
                 {error && (
                   <p role="alert" className="rounded-xl bg-[#FEF3F2] px-3.5 py-2.5 text-xs font-semibold text-[#C4271B]">
                     {error}
@@ -556,24 +603,41 @@ export function OnboardingFlow({
                 )}
               </div>
 
-              <div className="mt-auto space-y-3 pt-6">
+              <div className="mt-auto space-y-2.5 pt-6">
                 <button
                   type="submit"
                   className="min-h-13 w-full rounded-full bg-[#111111] text-base font-semibold text-white hover:bg-[#222222]"
                 >
                   {t.logIn}
                 </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setError('');
-                    setLoginPin('');
-                    setLoginWithPin(true);
-                  }}
-                  className="min-h-10 w-full text-xs font-semibold text-[#111111]"
-                >
-                  {t.orLoginWithPin}
-                </button>
+                <div className="flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setError('');
+                      setRecoverNotice('');
+                      setLoginPin('');
+                      setLoginWithPin(true);
+                    }}
+                    className="min-h-10 flex-1 text-xs font-semibold text-[#111111]"
+                  >
+                    {t.orLoginWithPin}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setError('');
+                      setRecoverNotice('');
+                      setRecoverUsername(existingUser?.username || loginUsername);
+                      setRecoverPassword('');
+                      setRecoverPin('');
+                      setStep('recover');
+                    }}
+                    className="min-h-10 flex-1 text-xs font-semibold text-[#666666] underline underline-offset-4 hover:text-[#111111]"
+                  >
+                    {isId ? 'Lupa Password / PIN?' : 'Forgot Password / PIN?'}
+                  </button>
+                </div>
               </div>
             </form>
           ) : (
@@ -625,11 +689,14 @@ export function OnboardingFlow({
                     onClick={() => {
                       setAttempts(0);
                       setError('');
-                      setStep('signup');
+                      setRecoverUsername(existingUser?.username || loginUsername);
+                      setRecoverPassword('');
+                      setRecoverPin('');
+                      setStep('recover');
                     }}
                     className="flex h-14 items-center justify-center rounded-2xl text-xs font-semibold text-[#111111]"
                   >
-                    {t.resetBtn}
+                    {isId ? 'Lupa PIN?' : 'Forgot PIN?'}
                   </button>
                   <button
                     type="button"
@@ -662,6 +729,96 @@ export function OnboardingFlow({
             </div>
           )}
         </div>
+      )}
+
+      {/* STEP 3C: FORGOT PASSWORD / PIN RECOVERY */}
+      {step === 'recover' && (
+        <form onSubmit={handleRecoverSubmit} className="flex flex-1 flex-col pt-2" noValidate>
+          <button
+            type="button"
+            onClick={() => {
+              setError('');
+              setStep('login');
+            }}
+            aria-label={t.backAria}
+            className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-[#F7F7F5]"
+          >
+            <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+          </button>
+
+          <h1 className="mt-4 text-[26px] font-bold text-[#111111]">
+            {isId ? 'Reset Password & PIN' : 'Reset Password & PIN'}
+          </h1>
+          <p className="mt-1 text-sm text-[#666666]">
+            {isId
+              ? 'Verifikasi username akunmu lalu buat password dan PIN 6 digit baru.'
+              : 'Verify your username and set a new password and 6-digit PIN.'}
+          </p>
+
+          <div className="mt-6 space-y-4">
+            <div>
+              <label htmlFor="recover-username" className="mb-1.5 block text-xs font-semibold text-[#404040]">
+                {t.username}
+              </label>
+              <input
+                id="recover-username"
+                type="text"
+                required
+                value={recoverUsername}
+                onChange={(e) => setRecoverUsername(e.target.value)}
+                placeholder={t.usernamePlaceholder}
+                className="min-h-12 w-full rounded-xl border border-[#E5E5E0] bg-[#F7F7F5] px-3.5 outline-none focus-visible:border-[#111111] focus-visible:bg-white"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="recover-password" className="mb-1.5 block text-xs font-semibold text-[#404040]">
+                {isId ? 'Password baru (min. 6 karakter)' : 'New password (min. 6 chars)'}
+              </label>
+              <input
+                id="recover-password"
+                type="password"
+                required
+                value={recoverPassword}
+                onChange={(e) => setRecoverPassword(e.target.value)}
+                placeholder={t.passwordPlaceholder}
+                className="min-h-12 w-full rounded-xl border border-[#E5E5E0] bg-[#F7F7F5] px-3.5 outline-none focus-visible:border-[#111111] focus-visible:bg-white"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="recover-pin" className="mb-1.5 block text-xs font-semibold text-[#404040]">
+                {t.newPinLabel}
+              </label>
+              <input
+                id="recover-pin"
+                type="password"
+                inputMode="numeric"
+                maxLength={6}
+                required
+                value={recoverPin}
+                onChange={(e) => setRecoverPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                placeholder="6 digit PIN"
+                className="min-h-12 w-full rounded-xl border border-[#E5E5E0] bg-[#F7F7F5] px-3.5 outline-none focus-visible:border-[#111111] focus-visible:bg-white"
+              />
+            </div>
+
+            {error && (
+              <p role="alert" className="rounded-xl bg-[#FEF3F2] px-3.5 py-2.5 text-xs font-semibold text-[#C4271B]">
+                {error}
+              </p>
+            )}
+          </div>
+
+          <div className="mt-auto pt-6">
+            <button
+              type="submit"
+              className="min-h-13 w-full rounded-full bg-[#111111] text-base font-semibold text-white hover:bg-[#222222]"
+            >
+              {isId ? 'Simpan Password & PIN Baru' : 'Save New Password & PIN'}
+            </button>
+          </div>
+        </form>
       )}
 
       {/* STEP 4: CREATE 6-DIGIT PIN */}

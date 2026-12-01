@@ -4,8 +4,10 @@ import {
   ArrowDown,
   ArrowLeft,
   ArrowUp,
+  Camera,
   Check,
   Delete,
+  Trash2,
   X,
 } from 'lucide-react';
 import type {
@@ -13,6 +15,7 @@ import type {
   AppLanguage,
   PentyCategory,
   PentyTransaction,
+  PentyWallet,
   TransactionType,
 } from '../types/penty';
 import {
@@ -23,6 +26,7 @@ import {
   useT,
 } from '../i18n/translations';
 import { formatFullDate, getTodayISO, getMonthKey } from '../utils/format';
+import { compressReceiptImage, getWalletName } from '../utils/exportData';
 import { CategoryIcon } from './CategoryIcon';
 
 interface AddTransactionFlowProps {
@@ -31,11 +35,14 @@ interface AddTransactionFlowProps {
   language: AppLanguage;
   currency: AppCurrency;
   categories: PentyCategory[];
+  wallets: PentyWallet[];
   transactions: PentyTransaction[];
   onSave: (tx: {
     type: TransactionType;
     amount: number;
     categoryId: string;
+    walletId?: string;
+    receiptImage?: string;
     note: string;
     date: string;
     repeatMonthly?: boolean;
@@ -50,15 +57,19 @@ export function AddTransactionFlow({
   language,
   currency,
   categories,
+  wallets,
   transactions,
   onSave,
 }: AddTransactionFlowProps) {
   const t = useT(language);
+  const isId = language === 'id';
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [step, setStep] = useState<FlowStep>(1);
   const [type, setType] = useState<TransactionType>('expense');
   const [rawAmount, setRawAmount] = useState('');
   const [categoryId, setCategoryId] = useState('food');
+  const [walletId, setWalletId] = useState(wallets[0]?.id ?? 'cash');
+  const [receiptImage, setReceiptImage] = useState<string | undefined>(undefined);
   const [date, setDate] = useState(getTodayISO);
   const [note, setNote] = useState('');
   const [repeatMonthly, setRepeatMonthly] = useState(false);
@@ -72,6 +83,8 @@ export function AddTransactionFlow({
     setType('expense');
     setRawAmount('');
     setCategoryId('food');
+    setWalletId(wallets[0]?.id ?? 'cash');
+    setReceiptImage(undefined);
     setDate(getTodayISO());
     setNote('');
     setRepeatMonthly(false);
@@ -152,11 +165,25 @@ export function AddTransactionFlow({
     setStep(2);
   };
 
+  const handleReceiptChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const compressed = await compressReceiptImage(file);
+      setReceiptImage(compressed);
+    } catch {
+      // Ignore invalid image files
+    }
+    e.target.value = '';
+  };
+
   const handleSave = () => {
     onSave({
       type,
       amount: numericAmount,
       categoryId,
+      walletId,
+      receiptImage,
       note: note.trim(),
       date,
       repeatMonthly,
@@ -363,13 +390,13 @@ export function AddTransactionFlow({
 
         {/* STEP 3: ADD DETAILS */}
         {step === 3 && (
-          <div className="flex flex-1 flex-col">
+          <div className="flex flex-1 flex-col overflow-hidden">
             <h1 id="add-tx-title" className="text-2xl font-bold text-[#111111]">
               {t.addDetailsTitle}
             </h1>
             <p className="mt-1 text-sm text-[#666666]">{t.addDetailsSub}</p>
 
-            <div className="mt-6 space-y-4">
+            <div className="mt-5 flex-1 space-y-4 overflow-y-auto pb-4">
               {/* Amount summary + Change */}
               <div className="flex items-center justify-between rounded-2xl border border-[#E5E5E0] bg-[#F7F7F5] px-4 py-3.5">
                 <div>
@@ -401,6 +428,30 @@ export function AddTransactionFlow({
                   {getCategoryName(selectedCategory, language)} &rsaquo;
                 </span>
               </button>
+
+              {/* Wallet Selector */}
+              <div>
+                <p className="mb-1.5 text-xs font-semibold text-[#666666]">
+                  {isId ? 'Dompet / Sumber Dana' : 'Wallet'}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {wallets.map((w) => (
+                    <button
+                      key={w.id}
+                      type="button"
+                      onClick={() => setWalletId(w.id)}
+                      className={`inline-flex min-h-9 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition-colors ${
+                        walletId === w.id
+                          ? 'bg-[#111111] text-white'
+                          : 'border border-[#E5E5E0] bg-[#F7F7F5] text-[#404040]'
+                      }`}
+                    >
+                      <span className="h-2 w-2 rounded-full" style={{ backgroundColor: w.color }} />
+                      {getWalletName(w, language)}
+                    </button>
+                  ))}
+                </div>
+              </div>
 
               {/* Date */}
               <div>
@@ -434,6 +485,42 @@ export function AddTransactionFlow({
                   placeholder={t.notePlaceholder}
                   className="min-h-12 w-full rounded-xl border border-[#E5E5E0] bg-[#F7F7F5] px-3.5 outline-none focus-visible:border-[#111111] focus-visible:bg-white"
                 />
+              </div>
+
+              {/* Receipt / Photo Attachment */}
+              <div>
+                <p className="mb-1.5 text-xs font-semibold text-[#666666]">
+                  {isId ? 'Lampiran Struk / Foto (opsional)' : 'Receipt / Photo (optional)'}
+                </p>
+                {receiptImage ? (
+                  <div className="relative overflow-hidden rounded-2xl border border-[#E5E5E0] bg-[#F7F7F5] p-2">
+                    <img
+                      src={receiptImage}
+                      alt="Receipt preview"
+                      className="max-h-36 w-full rounded-xl object-contain"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setReceiptImage(undefined)}
+                      aria-label={t.deleteAria}
+                      className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full bg-[#111111]/80 text-white"
+                    >
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                ) : (
+                  <label className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-[#E5E5E0] bg-[#F7F7F5] px-3.5 text-xs font-semibold text-[#404040] hover:border-[#111111]">
+                    <Camera className="h-4 w-4 text-[#111111]" aria-hidden="true" />
+                    <span>{isId ? 'Foto atau unggah struk' : 'Take or upload receipt photo'}</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      capture="environment"
+                      onChange={handleReceiptChange}
+                      className="hidden"
+                    />
+                  </label>
+                )}
               </div>
 
               {/* Repeat monthly toggle */}

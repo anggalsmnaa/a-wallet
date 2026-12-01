@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Clock, Home, PieChart, Plus, Target, User } from 'lucide-react';
 import { usePentyStore } from './store/usePentyStore';
 import { useT } from './i18n/translations';
+import { exportBackupJSON, exportReportPDF, exportTransactionsCSV } from './utils/exportData';
 import { TallyoLogo } from './components/TallyoLogo';
 import { OnboardingFlow } from './components/OnboardingFlow';
 import { AddTransactionFlow } from './components/AddTransactionFlow';
@@ -29,14 +30,29 @@ export function App() {
   const {
     state,
     totals,
+    walletBalances,
     hasDemoData,
     setLanguage,
     setCurrency,
     completeOnboarding,
     updateUser,
     logout,
+    joinFamily,
+    leaveFamily,
+    resetCredentials,
+    deleteAccount,
+    importBackup,
     toggleHideBalances,
     setMonthlyBudget,
+    setCategoryBudget,
+    addWallet,
+    updateWallet,
+    deleteWallet,
+    restoreWallet,
+    addBill,
+    payBill,
+    deleteBill,
+    restoreBill,
     addTransaction,
     updateTransaction,
     deleteTransaction,
@@ -74,6 +90,7 @@ export function App() {
         existingUser={state.user}
         onSelectLanguage={setLanguage}
         onComplete={completeOnboarding}
+        onResetCredentials={resetCredentials}
       />
     );
   }
@@ -142,12 +159,24 @@ export function App() {
             hideBalances={state.hideBalances}
             hasDemoData={hasDemoData}
             categories={state.categories}
+            wallets={state.wallets}
+            walletBalances={walletBalances}
+            bills={state.bills}
             transactions={state.transactions}
             goals={state.goals}
             onToggleHide={toggleHideBalances}
             onOpenAdd={() => setAddOpen(true)}
             onGoTab={setTab}
             onSetBudget={setMonthlyBudget}
+            onSetCategoryBudget={setCategoryBudget}
+            onAddWallet={addWallet}
+            onUpdateWallet={updateWallet}
+            onDeleteWallet={deleteWallet}
+            onRestoreWallet={restoreWallet}
+            onAddBill={addBill}
+            onPayBill={payBill}
+            onDeleteBill={deleteBill}
+            onRestoreBill={restoreBill}
             onLoadDemo={loadDemoData}
             onClearDemo={clearDemoData}
           />
@@ -159,6 +188,7 @@ export function App() {
             currency={state.currency}
             hideBalances={state.hideBalances}
             categories={state.categories}
+            wallets={state.wallets}
             transactions={state.transactions}
             onUpdateTransaction={updateTransaction}
             onDeleteTransaction={deleteTransaction}
@@ -204,8 +234,23 @@ export function App() {
             onChangeLanguage={(lang) => setLanguage(lang, state.transactions.length === 0)}
             onChangeCurrency={setCurrency}
             onSetBudget={setMonthlyBudget}
+            onJoinFamily={joinFamily}
+            onLeaveFamily={leaveFamily}
+            onExportCSV={() =>
+              exportTransactionsCSV(
+                state.transactions,
+                state.categories,
+                state.wallets,
+                state.language,
+                state.currency
+              )
+            }
+            onExportPDF={() => exportReportPDF(state, totals, walletBalances)}
+            onExportBackup={() => exportBackupJSON(state)}
+            onImportBackup={importBackup}
             onClearDemo={clearDemoData}
             onLogout={logout}
+            onDeleteAccount={deleteAccount}
           />
         )}
         </main>
@@ -242,13 +287,14 @@ export function App() {
         </div>
       </nav>
 
-      {/* Penty 4-Step Quick Add Transaction Flow */}
+      {/* Tallyo 4-Step Quick Add Transaction Flow */}
       <AddTransactionFlow
         open={addOpen}
         onClose={() => setAddOpen(false)}
         language={state.language}
         currency={state.currency}
         categories={state.categories}
+        wallets={state.wallets}
         transactions={state.transactions}
         onSave={addTransaction}
       />

@@ -2,11 +2,13 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type {
   AppCurrency,
   AppLanguage,
+  PentyBill,
   PentyCategory,
   PentyGoal,
   PentyState,
   PentyTransaction,
   PentyUser,
+  PentyWallet,
 } from '../types/penty';
 import { getTodayISO, getMonthKey } from '../utils/format';
 import { generateFamilyCode } from '../lib/supabase';
@@ -41,6 +43,12 @@ function buildCategoriesForCurrency(currency: AppCurrency): PentyCategory[] {
   }));
 }
 
+export const DEFAULT_WALLETS: PentyWallet[] = [
+  { id: 'cash', name: 'Cash', nameId: 'Tunai', type: 'cash', initialBalance: 0, color: '#111111', isDefault: true },
+  { id: 'bank', name: 'Bank Account', nameId: 'Rekening Bank', type: 'bank', initialBalance: 0, color: '#2563EB' },
+  { id: 'ewallet', name: 'E-Wallet', nameId: 'Dompet Digital', type: 'ewallet', initialBalance: 0, color: '#EAB308' },
+];
+
 const INITIAL_STATE: PentyState = {
   onboardingDone: false,
   language: 'id',
@@ -49,6 +57,8 @@ const INITIAL_STATE: PentyState = {
   monthlyBudget: 5000000,
   hideBalances: false,
   categories: PENTY_CATEGORIES,
+  wallets: DEFAULT_WALLETS,
+  bills: [],
   transactions: [],
   goals: [],
 };
@@ -62,6 +72,9 @@ function loadState(): PentyState {
     const currency = parsed.currency ?? getDefaultCurrencyForLanguage(language);
     const transactions = Array.isArray(parsed.transactions) ? parsed.transactions : [];
     const goals = Array.isArray(parsed.goals) ? parsed.goals : [];
+    const wallets =
+      Array.isArray(parsed.wallets) && parsed.wallets.length > 0 ? parsed.wallets : DEFAULT_WALLETS;
+    const bills = Array.isArray(parsed.bills) ? parsed.bills : [];
 
     let monthlyBudget = parsed.monthlyBudget ?? getDefaultMonthlyBudget(currency);
     let categories =
@@ -95,6 +108,8 @@ function loadState(): PentyState {
       currency,
       monthlyBudget,
       categories,
+      wallets,
+      bills,
       transactions,
       goals,
     };
@@ -305,6 +320,184 @@ export function usePentyStore() {
     }));
   }, []);
 
+  const joinFamily = useCallback((code: string) => {
+    const clean = code.trim().toUpperCase();
+    if (!clean) return;
+    setState((prev) => ({
+      ...prev,
+      user: prev.user ? { ...prev.user, joinedFamilyCode: clean } : prev.user,
+    }));
+  }, []);
+
+  const leaveFamily = useCallback(() => {
+    setState((prev) => ({
+      ...prev,
+      user: prev.user ? { ...prev.user, joinedFamilyCode: undefined } : prev.user,
+    }));
+  }, []);
+
+  const resetCredentials = useCallback((newPassword: string, newPin: string) => {
+    setState((prev) => ({
+      ...prev,
+      user: prev.user
+        ? { ...prev.user, password: newPassword, pin: newPin }
+        : prev.user,
+    }));
+  }, []);
+
+  const deleteAccount = useCallback(() => {
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem('tallyo:active-tab:v1');
+      localStorage.removeItem('tallyo:onboarding-step:v1');
+    } catch {
+      // Ignore storage errors
+    }
+    setState(INITIAL_STATE);
+  }, []);
+
+  const importBackup = useCallback((jsonText: string): { ok: boolean; error?: string } => {
+    try {
+      const parsed = JSON.parse(jsonText);
+      const data: Partial<PentyState> = parsed?.data && typeof parsed.data === 'object' ? parsed.data : parsed;
+      if (!data || !Array.isArray(data.transactions) || !Array.isArray(data.goals)) {
+        return { ok: false, error: 'Invalid Tallyo backup file' };
+      }
+      const nextLanguage = data.language ?? INITIAL_STATE.language;
+      const nextCurrency = data.currency ?? INITIAL_STATE.currency;
+      setState((prev) => ({
+        ...INITIAL_STATE,
+        ...data,
+        onboardingDone: true,
+        language: nextLanguage,
+        currency: nextCurrency,
+        user: data.user ?? prev.user,
+        wallets: Array.isArray(data.wallets) && data.wallets.length > 0 ? data.wallets : DEFAULT_WALLETS,
+        bills: Array.isArray(data.bills) ? data.bills : [],
+        categories:
+          Array.isArray(data.categories) && data.categories.length > 0
+            ? data.categories
+            : buildCategoriesForCurrency(nextCurrency),
+        transactions: data.transactions ?? [],
+        goals: data.goals ?? [],
+      }));
+      return { ok: true };
+    } catch {
+      return { ok: false, error: 'Invalid JSON format' };
+    }
+  }, []);
+
+  const addWallet = useCallback((wallet: Omit<PentyWallet, 'id'>) => {
+    const item: PentyWallet = {
+      ...wallet,
+      id: `w-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    };
+    setState((prev) => ({
+      ...prev,
+      wallets: [...prev.wallets, item],
+    }));
+    return item;
+  }, []);
+
+  const updateWallet = useCallback((id: string, patch: Partial<Omit<PentyWallet, 'id'>>) => {
+    setState((prev) => ({
+      ...prev,
+      wallets: prev.wallets.map((w) => (w.id === id ? { ...w, ...patch } : w)),
+    }));
+  }, []);
+
+  const deleteWallet = useCallback((id: string) => {
+    setState((prev) => {
+      if (prev.wallets.length <= 1) return prev;
+      const remaining = prev.wallets.filter((w) => w.id !== id);
+      const fallbackId = remaining[0]?.id ?? 'cash';
+      return {
+        ...prev,
+        wallets: remaining,
+        transactions: prev.transactions.map((tx) =>
+          tx.walletId === id ? { ...tx, walletId: fallbackId } : tx
+        ),
+      };
+    });
+  }, []);
+
+  const restoreWallet = useCallback((wallet: PentyWallet) => {
+    setState((prev) => {
+      if (prev.wallets.some((w) => w.id === wallet.id)) return prev;
+      return { ...prev, wallets: [...prev.wallets, wallet] };
+    });
+  }, []);
+
+  const addBill = useCallback((bill: Omit<PentyBill, 'id'>) => {
+    const item: PentyBill = {
+      ...bill,
+      id: `bill-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    };
+    setState((prev) => ({
+      ...prev,
+      bills: [item, ...prev.bills],
+    }));
+    return item;
+  }, []);
+
+  const updateBill = useCallback((id: string, patch: Partial<Omit<PentyBill, 'id'>>) => {
+    setState((prev) => ({
+      ...prev,
+      bills: prev.bills.map((b) => (b.id === id ? { ...b, ...patch } : b)),
+    }));
+  }, []);
+
+  const payBill = useCallback((id: string) => {
+    const today = getTodayISO();
+    const currentMonth = getMonthKey(today);
+    const now = new Date();
+    const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    setState((prev) => {
+      const target = prev.bills.find((b) => b.id === id);
+      if (!target) return prev;
+      const linkedTx: PentyTransaction = {
+        id: `tx-bill-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        type: 'expense',
+        amount: target.amount,
+        categoryId: target.categoryId || 'bills',
+        walletId: target.walletId || 'bank',
+        note: target.name,
+        date: today,
+        time,
+        repeatMonthly: target.repeatMonthly,
+        createdAt: Date.now(),
+      };
+      // Advance dueDate by 1 month if recurring
+      let nextDueDate = target.dueDate;
+      if (target.repeatMonthly && /^\d{4}-\d{2}-\d{2}$/.test(target.dueDate)) {
+        const [y, m, d] = target.dueDate.split('-').map(Number);
+        const next = new Date(y, m, Math.min(d, 28));
+        nextDueDate = `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}-${String(next.getDate()).padStart(2, '0')}`;
+      }
+      return {
+        ...prev,
+        bills: prev.bills.map((b) =>
+          b.id === id ? { ...b, paidMonth: currentMonth, dueDate: nextDueDate } : b
+        ),
+        transactions: [linkedTx, ...prev.transactions],
+      };
+    });
+  }, []);
+
+  const deleteBill = useCallback((id: string) => {
+    setState((prev) => ({
+      ...prev,
+      bills: prev.bills.filter((b) => b.id !== id),
+    }));
+  }, []);
+
+  const restoreBill = useCallback((bill: PentyBill) => {
+    setState((prev) => {
+      if (prev.bills.some((b) => b.id === bill.id)) return prev;
+      return { ...prev, bills: [bill, ...prev.bills] };
+    });
+  }, []);
+
   const toggleHideBalances = useCallback(() => {
     setState((prev) => ({ ...prev, hideBalances: !prev.hideBalances }));
   }, []);
@@ -511,12 +704,14 @@ export function usePentyStore() {
 
   const isDemoTransaction = (tx: PentyTransaction) => Boolean(tx.isDemo) || /^d[1-8]$/.test(tx.id);
   const isDemoGoal = (g: PentyGoal) => Boolean(g.isDemo) || /^dg[1-3]$/.test(g.id);
+  const isDemoBill = (b: PentyBill) => Boolean(b.isDemo) || /^db[1-2]$/.test(b.id);
 
   const clearDemoData = useCallback(() => {
     setState((prev) => ({
       ...prev,
       transactions: prev.transactions.filter((tx) => !isDemoTransaction(tx)),
       goals: prev.goals.filter((g) => !isDemoGoal(g)),
+      bills: prev.bills.filter((b) => !isDemoBill(b)),
     }));
   }, []);
 
@@ -542,14 +737,14 @@ export function usePentyStore() {
             : { salary: 3600, lunch: 18, coffee: 5, transport: 14, shopping: 115, bills: 165, groceries: 240, entertainment: 32, g1t: 2500, g1d1: 500, g1d2: 1000, g2t: 1800, g2s: 630, g3t: 5000, g3s: 1200 };
 
       const demoTx: PentyTransaction[] = [
-        { id: 'd1', isDemo: true, type: 'income', amount: amt.salary, categoryId: 'income', note: copy.salary, date: `${month}-01`, time: '09:00', createdAt: Date.now() - 86400000 * 6 },
-        { id: 'd2', isDemo: true, type: 'expense', amount: amt.lunch, categoryId: 'food', note: copy.lunch, date: today, time: '13:24', createdAt: Date.now() - 3600000 * 2 },
-        { id: 'd3', isDemo: true, type: 'expense', amount: amt.coffee, categoryId: 'food', note: copy.coffee, date: today, time: '09:12', createdAt: Date.now() - 3600000 * 5 },
-        { id: 'd4', isDemo: true, type: 'expense', amount: amt.transport, categoryId: 'transport', note: copy.transport, date: today, time: '08:40', createdAt: Date.now() - 3600000 * 6 },
-        { id: 'd5', isDemo: true, type: 'expense', amount: amt.shopping, categoryId: 'shopping', note: copy.shopping, date: yISO, time: '19:05', createdAt: Date.now() - 86400000 },
-        { id: 'd6', isDemo: true, type: 'expense', amount: amt.bills, categoryId: 'bills', note: copy.bills, date: `${month}-05`, time: '10:15', createdAt: Date.now() - 86400000 * 4 },
-        { id: 'd7', isDemo: true, type: 'expense', amount: amt.groceries, categoryId: 'food', note: copy.groceries, date: `${month}-10`, time: '18:30', createdAt: Date.now() - 86400000 * 3 },
-        { id: 'd8', isDemo: true, type: 'expense', amount: amt.entertainment, categoryId: 'entertainment', note: copy.entertainment, date: `${month}-12`, time: '20:10', createdAt: Date.now() - 86400000 * 2 },
+        { id: 'd1', isDemo: true, type: 'income', amount: amt.salary, categoryId: 'income', walletId: 'bank', note: copy.salary, date: `${month}-01`, time: '09:00', createdAt: Date.now() - 86400000 * 6 },
+        { id: 'd2', isDemo: true, type: 'expense', amount: amt.lunch, categoryId: 'food', walletId: 'ewallet', note: copy.lunch, date: today, time: '13:24', createdAt: Date.now() - 3600000 * 2 },
+        { id: 'd3', isDemo: true, type: 'expense', amount: amt.coffee, categoryId: 'food', walletId: 'cash', note: copy.coffee, date: today, time: '09:12', createdAt: Date.now() - 3600000 * 5 },
+        { id: 'd4', isDemo: true, type: 'expense', amount: amt.transport, categoryId: 'transport', walletId: 'ewallet', note: copy.transport, date: today, time: '08:40', createdAt: Date.now() - 3600000 * 6 },
+        { id: 'd5', isDemo: true, type: 'expense', amount: amt.shopping, categoryId: 'shopping', walletId: 'bank', note: copy.shopping, date: yISO, time: '19:05', createdAt: Date.now() - 86400000 },
+        { id: 'd6', isDemo: true, type: 'expense', amount: amt.bills, categoryId: 'bills', walletId: 'bank', note: copy.bills, date: `${month}-05`, time: '10:15', createdAt: Date.now() - 86400000 * 4 },
+        { id: 'd7', isDemo: true, type: 'expense', amount: amt.groceries, categoryId: 'food', walletId: 'bank', note: copy.groceries, date: `${month}-10`, time: '18:30', createdAt: Date.now() - 86400000 * 3 },
+        { id: 'd8', isDemo: true, type: 'expense', amount: amt.entertainment, categoryId: 'entertainment', walletId: 'ewallet', note: copy.entertainment, date: `${month}-12`, time: '20:10', createdAt: Date.now() - 86400000 * 2 },
       ];
 
       const demoGoals: PentyGoal[] = [
@@ -590,23 +785,71 @@ export function usePentyStore() {
         },
       ];
 
-      // Merge demo items cleanly WITHOUT overwriting existing user transactions, goals, or custom budget
+      const inThreeDays = new Date();
+      inThreeDays.setDate(inThreeDays.getDate() + 3);
+      const due1 = `${inThreeDays.getFullYear()}-${String(inThreeDays.getMonth() + 1).padStart(2, '0')}-${String(inThreeDays.getDate()).padStart(2, '0')}`;
+      const inTenDays = new Date();
+      inTenDays.setDate(inTenDays.getDate() + 10);
+      const due2 = `${inTenDays.getFullYear()}-${String(inTenDays.getMonth() + 1).padStart(2, '0')}-${String(inTenDays.getDate()).padStart(2, '0')}`;
+
+      const demoBills: PentyBill[] = [
+        {
+          id: 'db1',
+          isDemo: true,
+          name: copy.bills,
+          amount: amt.bills,
+          dueDate: due1,
+          categoryId: 'bills',
+          walletId: 'bank',
+          repeatMonthly: true,
+        },
+        {
+          id: 'db2',
+          isDemo: true,
+          name: copy.entertainment,
+          amount: amt.entertainment,
+          dueDate: due2,
+          categoryId: 'entertainment',
+          walletId: 'ewallet',
+          repeatMonthly: true,
+        },
+      ];
+
+      // Merge demo items cleanly WITHOUT overwriting existing user transactions, goals, bills, or custom budget
       const userTx = prev.transactions.filter((tx) => !isDemoTransaction(tx));
       const userGoals = prev.goals.filter((g) => !isDemoGoal(g));
+      const userBills = prev.bills.filter((b) => !isDemoBill(b));
 
       return {
         ...prev,
         monthlyBudget: prev.monthlyBudget > 0 ? prev.monthlyBudget : getDefaultMonthlyBudget(prev.currency),
         transactions: [...userTx, ...demoTx].sort((a, b) => b.createdAt - a.createdAt),
         goals: [...userGoals, ...demoGoals],
+        bills: [...userBills, ...demoBills],
       };
     });
   }, []);
 
   const hasDemoData = useMemo(
-    () => state.transactions.some(isDemoTransaction) || state.goals.some(isDemoGoal),
-    [state.transactions, state.goals]
+    () =>
+      state.transactions.some(isDemoTransaction) ||
+      state.goals.some(isDemoGoal) ||
+      state.bills.some(isDemoBill),
+    [state.transactions, state.goals, state.bills]
   );
+
+  const walletBalances = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const w of state.wallets) {
+      map[w.id] = w.initialBalance;
+    }
+    const defaultId = state.wallets[0]?.id ?? 'cash';
+    for (const tx of state.transactions) {
+      const wid = tx.walletId && map[tx.walletId] !== undefined ? tx.walletId : defaultId;
+      map[wid] = (map[wid] ?? 0) + (tx.type === 'income' ? tx.amount : -tx.amount);
+    }
+    return map;
+  }, [state.wallets, state.transactions]);
 
   const totals = useMemo(() => {
     let totalIncome = 0;
@@ -615,25 +858,41 @@ export function usePentyStore() {
       if (tx.type === 'income') totalIncome += tx.amount;
       else totalExpense += tx.amount;
     }
+    const initialSum = state.wallets.reduce((acc, w) => acc + w.initialBalance, 0);
     return {
-      balance: totalIncome - totalExpense,
+      balance: initialSum + totalIncome - totalExpense,
       totalIncome,
       totalExpense,
     };
-  }, [state.transactions]);
+  }, [state.transactions, state.wallets]);
 
   return {
     state,
     totals,
+    walletBalances,
     hasDemoData,
     setLanguage,
     setCurrency,
     completeOnboarding,
     updateUser,
     logout,
+    joinFamily,
+    leaveFamily,
+    resetCredentials,
+    deleteAccount,
+    importBackup,
     toggleHideBalances,
     setMonthlyBudget,
     setCategoryBudget,
+    addWallet,
+    updateWallet,
+    deleteWallet,
+    restoreWallet,
+    addBill,
+    updateBill,
+    payBill,
+    deleteBill,
+    restoreBill,
     addTransaction,
     updateTransaction,
     deleteTransaction,

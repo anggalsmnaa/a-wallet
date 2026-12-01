@@ -1,6 +1,7 @@
-import { AlertTriangle, BellOff, Check, Sparkles, Target, X } from 'lucide-react';
-import type { AppCurrency, AppLanguage, PentyGoal } from '../types/penty';
+import { AlertTriangle, BellOff, CalendarClock, Check, Sparkles, Target, X } from 'lucide-react';
+import type { AppCurrency, AppLanguage, PentyBill, PentyGoal } from '../types/penty';
 import { formatMoney, useT } from '../i18n/translations';
+import { formatFullDate, getMonthKey, getTodayISO } from '../utils/format';
 
 export interface NotificationItem {
   id: string;
@@ -18,6 +19,7 @@ interface NotificationsModalProps {
   monthlyBudget: number;
   monthExpense: number;
   goals: PentyGoal[];
+  bills?: PentyBill[];
   onMarkRead: () => void;
   onGoProfile: () => void;
 }
@@ -27,10 +29,37 @@ export function buildNotifications(
   currency: AppCurrency,
   monthlyBudget: number,
   monthExpense: number,
-  goals: PentyGoal[]
+  goals: PentyGoal[],
+  bills: PentyBill[] = []
 ): NotificationItem[] {
   const t = useT(language);
+  const isId = language === 'id';
   const items: NotificationItem[] = [];
+  const today = getTodayISO();
+  const currentMonth = getMonthKey(today);
+
+  // Upcoming or overdue bills
+  for (const bill of bills) {
+    if (bill.paidMonth === currentMonth) continue;
+    const diffDays = Math.ceil(
+      (new Date(bill.dueDate).getTime() - new Date(today).getTime()) / 86400000
+    );
+    if (diffDays < 0) {
+      items.push({
+        id: `bill-overdue-${bill.id}`,
+        kind: 'danger',
+        title: isId ? `Tagihan terlambat: ${bill.name}` : `Overdue bill: ${bill.name}`,
+        body: `${formatMoney(bill.amount, currency, false, language)} · ${formatFullDate(bill.dueDate, language)}`,
+      });
+    } else if (diffDays <= 5) {
+      items.push({
+        id: `bill-soon-${bill.id}`,
+        kind: 'warning',
+        title: isId ? `Tagihan segera jatuh tempo: ${bill.name}` : `Upcoming bill: ${bill.name}`,
+        body: `${formatMoney(bill.amount, currency, false, language)} · ${formatFullDate(bill.dueDate, language)}`,
+      });
+    }
+  }
 
   if (monthlyBudget > 0) {
     const pct = Math.round((monthExpense / monthlyBudget) * 100);
@@ -83,16 +112,17 @@ export function NotificationsModal({
   monthlyBudget,
   monthExpense,
   goals,
+  bills = [],
   onMarkRead,
   onGoProfile,
 }: NotificationsModalProps) {
   const t = useT(language);
   if (!open) return null;
 
-  const items = buildNotifications(language, currency, monthlyBudget, monthExpense, goals);
+  const items = buildNotifications(language, currency, monthlyBudget, monthExpense, goals, bills);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-4 sm:items-center">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-4 pb-24 sm:items-center sm:pb-4">
       <div className="w-full max-w-lg rounded-3xl bg-white p-5">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-bold text-[#111111]">{t.notificationsTitle}</h2>
@@ -136,11 +166,13 @@ export function NotificationsModal({
           <div className="mt-4 max-h-80 space-y-2.5 overflow-y-auto">
             {items.map((item) => {
               const Icon =
-                item.kind === 'danger' || item.kind === 'warning'
-                  ? AlertTriangle
-                  : item.kind === 'success'
-                    ? Target
-                    : Sparkles;
+                item.id.startsWith('bill-')
+                  ? CalendarClock
+                  : item.kind === 'danger' || item.kind === 'warning'
+                    ? AlertTriangle
+                    : item.kind === 'success'
+                      ? Target
+                      : Sparkles;
               const tone =
                 item.kind === 'danger'
                   ? 'border-[#C4271B]/30 bg-[#FEF3F2] text-[#C4271B]'

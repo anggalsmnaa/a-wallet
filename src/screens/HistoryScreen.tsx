@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Pencil, RotateCcw, Search, SlidersHorizontal, Trash2, X } from 'lucide-react';
+import { Camera, Paperclip, Pencil, RotateCcw, Search, SlidersHorizontal, Trash2, X } from 'lucide-react';
 import type {
   AppCurrency,
   AppLanguage,
   PentyCategory,
   PentyTransaction,
+  PentyWallet,
   TransactionType,
 } from '../types/penty';
 import {
@@ -15,6 +16,7 @@ import {
   useT,
 } from '../i18n/translations';
 import { formatDateLabel, formatFullDate, getMonthKey, getTodayISO } from '../utils/format';
+import { compressReceiptImage, getWalletName } from '../utils/exportData';
 import { CategoryIcon } from '../components/CategoryIcon';
 
 interface HistoryScreenProps {
@@ -22,6 +24,7 @@ interface HistoryScreenProps {
   currency: AppCurrency;
   hideBalances: boolean;
   categories: PentyCategory[];
+  wallets: PentyWallet[];
   transactions: PentyTransaction[];
   onUpdateTransaction: (
     id: string,
@@ -42,17 +45,20 @@ export function HistoryScreen({
   currency,
   hideBalances,
   categories,
+  wallets,
   transactions,
   onUpdateTransaction,
   onDeleteTransaction,
   onRestoreTransaction,
 }: HistoryScreenProps) {
   const t = useT(language);
+  const isId = language === 'id';
   const numLocale = getNumberLocale(currency, language);
 
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<'all' | 'expense' | 'income'>('all');
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
+  const [walletFilter, setWalletFilter] = useState<string>('all');
   const [dateFrom, setDateFrom] = useState<string>('');
   const [dateTo, setDateTo] = useState<string>('');
   const [filterOpen, setFilterOpen] = useState(false);
@@ -62,9 +68,12 @@ export function HistoryScreen({
   const [editType, setEditType] = useState<TransactionType>('expense');
   const [editAmount, setEditAmount] = useState('');
   const [editCategoryId, setEditCategoryId] = useState('food');
+  const [editWalletId, setEditWalletId] = useState('cash');
+  const [editReceipt, setEditReceipt] = useState<string | undefined>(undefined);
   const [editDate, setEditDate] = useState('');
   const [editNote, setEditNote] = useState('');
   const [editRepeat, setEditRepeat] = useState(false);
+  const [fullReceiptUrl, setFullReceiptUrl] = useState<string | null>(null);
 
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [undoTx, setUndoTx] = useState<PentyTransaction | null>(null);
@@ -76,8 +85,12 @@ export function HistoryScreen({
   }, [undoTx]);
 
   const catMap = useMemo(() => Object.fromEntries(categories.map((c) => [c.id, c])), [categories]);
+  const walletMap = useMemo(() => Object.fromEntries(wallets.map((w) => [w.id, w])), [wallets]);
   const currentMonth = getMonthKey(getTodayISO());
-  const activeAdvancedCount = (categoryFilter !== 'all' ? 1 : 0) + (dateFrom || dateTo ? 1 : 0);
+  const activeAdvancedCount =
+    (categoryFilter !== 'all' ? 1 : 0) +
+    (walletFilter !== 'all' ? 1 : 0) +
+    (dateFrom || dateTo ? 1 : 0);
 
   const monthTotals = useMemo(() => {
     let moneyIn = 0;
@@ -95,14 +108,16 @@ export function HistoryScreen({
     return transactions.filter((tx) => {
       if (filter !== 'all' && tx.type !== filter) return false;
       if (categoryFilter !== 'all' && tx.categoryId !== categoryFilter) return false;
+      if (walletFilter !== 'all' && (tx.walletId || 'cash') !== walletFilter) return false;
       if (dateFrom && tx.date < dateFrom) return false;
       if (dateTo && tx.date > dateTo) return false;
       if (!q) return true;
       const cat = catMap[tx.categoryId];
       const catName = getCategoryName(cat, language).toLowerCase();
-      return tx.note.toLowerCase().includes(q) || catName.includes(q);
+      const wName = getWalletName(walletMap[tx.walletId || 'cash'], language).toLowerCase();
+      return tx.note.toLowerCase().includes(q) || catName.includes(q) || wName.includes(q);
     });
-  }, [transactions, filter, categoryFilter, dateFrom, dateTo, query, catMap, language]);
+  }, [transactions, filter, categoryFilter, walletFilter, dateFrom, dateTo, query, catMap, walletMap, language]);
 
   const searchNet = useMemo(
     () => filtered.reduce((acc, tx) => acc + (tx.type === 'income' ? tx.amount : -tx.amount), 0),
@@ -123,11 +138,25 @@ export function HistoryScreen({
     setEditType(tx.type);
     setEditAmount(String(tx.amount));
     setEditCategoryId(tx.categoryId);
+    setEditWalletId(tx.walletId || wallets[0]?.id || 'cash');
+    setEditReceipt(tx.receiptImage);
     setEditDate(tx.date);
     setEditNote(tx.note);
     setEditRepeat(Boolean(tx.repeatMonthly));
     setConfirmDelete(false);
     setEditingTx(true);
+  };
+
+  const handleEditReceiptChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const compressed = await compressReceiptImage(file);
+      setEditReceipt(compressed);
+    } catch {
+      // Ignore invalid image
+    }
+    e.target.value = '';
   };
 
   const handleSaveEditTx = (e: React.FormEvent) => {
@@ -139,6 +168,8 @@ export function HistoryScreen({
       type: editType,
       amount: amt,
       categoryId: editCategoryId,
+      walletId: editWalletId,
+      receiptImage: editReceipt,
       date: editDate || selectedTx.date,
       note: editNote.trim(),
       repeatMonthly: editRepeat,
@@ -255,6 +286,16 @@ export function HistoryScreen({
             <X className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
         )}
+        {walletFilter !== 'all' && (
+          <button
+            type="button"
+            onClick={() => setWalletFilter('all')}
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-[#FEF9C3] px-3.5 text-xs font-semibold text-[#111111]"
+          >
+            {getWalletName(walletMap[walletFilter], language)}
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        )}
         {(dateFrom || dateTo) && (
           <button
             type="button"
@@ -348,8 +389,15 @@ export function HistoryScreen({
                           <p className="truncate text-[15px] font-semibold text-[#111111]">
                             {tx.note || catLabel}
                           </p>
-                          <p className="mt-0.5 text-xs text-[#666666]">
-                            {catLabel} · {tx.time}
+                          <p className="mt-0.5 flex items-center gap-1.5 text-xs text-[#666666]">
+                            <span>{catLabel}</span>
+                            <span>·</span>
+                            <span>{getWalletName(walletMap[tx.walletId || 'cash'], language)}</span>
+                            <span>·</span>
+                            <span>{tx.time}</span>
+                            {tx.receiptImage && (
+                              <Paperclip className="inline h-3.5 w-3.5 text-[#111111]" aria-label="Receipt attached" />
+                            )}
                           </p>
                         </div>
                       </div>
@@ -415,6 +463,41 @@ export function HistoryScreen({
               </div>
             </div>
 
+            {/* Wallet Filter */}
+            <div>
+              <p className="mb-2 text-xs font-semibold text-[#666666]">
+                {isId ? 'Dompet' : 'Wallet'}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => setWalletFilter('all')}
+                  className={`rounded-full px-3.5 py-1.5 text-xs font-semibold ${
+                    walletFilter === 'all'
+                      ? 'bg-[#111111] text-white'
+                      : 'border border-[#E5E5E0] bg-[#F7F7F5] text-[#404040]'
+                  }`}
+                >
+                  {isId ? 'Semua dompet' : 'All wallets'}
+                </button>
+                {wallets.map((w) => (
+                  <button
+                    key={w.id}
+                    type="button"
+                    onClick={() => setWalletFilter(w.id)}
+                    className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold ${
+                      walletFilter === w.id
+                        ? 'bg-[#111111] text-white'
+                        : 'border border-[#E5E5E0] bg-[#F7F7F5] text-[#404040]'
+                    }`}
+                  >
+                    <span className="h-2 w-2 rounded-full" style={{ backgroundColor: w.color }} />
+                    {getWalletName(w, language)}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             {/* Date Range Filter */}
             <div>
               <p className="mb-2 text-xs font-semibold text-[#666666]">{t.dateRangeLabel}</p>
@@ -470,6 +553,7 @@ export function HistoryScreen({
                 type="button"
                 onClick={() => {
                   setCategoryFilter('all');
+                  setWalletFilter('all');
                   setDateFrom('');
                   setDateTo('');
                 }}
@@ -604,6 +688,49 @@ export function HistoryScreen({
                   />
                 </div>
 
+                <div>
+                  <label htmlFor="edit-tx-wallet" className="mb-1 block text-xs font-semibold text-[#666666]">
+                    {isId ? 'Dompet' : 'Wallet'}
+                  </label>
+                  <select
+                    id="edit-tx-wallet"
+                    value={editWalletId}
+                    onChange={(e) => setEditWalletId(e.target.value)}
+                    className="min-h-11 w-full rounded-xl border border-[#E5E5E0] bg-[#F7F7F5] px-3 text-xs font-semibold outline-none focus-visible:border-[#111111]"
+                  >
+                    {wallets.map((w) => (
+                      <option key={w.id} value={w.id}>
+                        {getWalletName(w, language)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <p className="mb-1 text-xs font-semibold text-[#666666]">
+                    {isId ? 'Lampiran Struk / Foto' : 'Receipt / Photo'}
+                  </p>
+                  {editReceipt ? (
+                    <div className="relative overflow-hidden rounded-xl border border-[#E5E5E0] bg-[#F7F7F5] p-2">
+                      <img src={editReceipt} alt="Receipt" className="max-h-28 w-full rounded-lg object-contain" />
+                      <button
+                        type="button"
+                        onClick={() => setEditReceipt(undefined)}
+                        aria-label={t.deleteAria}
+                        className="absolute right-2.5 top-2.5 flex h-7 w-7 items-center justify-center rounded-full bg-[#111111]/80 text-white"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+                  ) : (
+                    <label className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-[#E5E5E0] bg-[#F7F7F5] px-3 text-xs font-semibold text-[#404040] hover:border-[#111111]">
+                      <Camera className="h-4 w-4" aria-hidden="true" />
+                      <span>{isId ? 'Unggah foto struk' : 'Upload receipt photo'}</span>
+                      <input type="file" accept="image/*" capture="environment" onChange={handleEditReceiptChange} className="hidden" />
+                    </label>
+                  )}
+                </div>
+
                 <label className="flex items-center justify-between rounded-xl border border-[#E5E5E0] px-3.5 py-2.5 text-xs font-semibold text-[#111111]">
                   <span>{t.repeatMonthlyTitle}</span>
                   <input
@@ -647,6 +774,12 @@ export function HistoryScreen({
                     </span>
                   </div>
                   <div className="flex justify-between px-4 py-3">
+                    <span className="text-[#666666]">{isId ? 'Dompet' : 'Wallet'}</span>
+                    <span className="font-semibold">
+                      {getWalletName(walletMap[selectedTx.walletId || 'cash'], language)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between px-4 py-3">
                     <span className="text-[#666666]">{t.dateLabel}</span>
                     <span className="font-semibold">
                       {formatFullDate(selectedTx.date, language)} · {selectedTx.time}
@@ -665,6 +798,25 @@ export function HistoryScreen({
                     </div>
                   )}
                 </div>
+
+                {selectedTx.receiptImage && (
+                  <div className="mt-3">
+                    <p className="mb-1.5 text-xs font-semibold text-[#666666]">
+                      {isId ? 'Lampiran Struk' : 'Receipt Attachment'}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setFullReceiptUrl(selectedTx.receiptImage || null)}
+                      className="block w-full overflow-hidden rounded-2xl border border-[#E5E5E0] bg-[#F7F7F5] p-2 hover:border-[#111111]"
+                    >
+                      <img
+                        src={selectedTx.receiptImage}
+                        alt="Transaction receipt"
+                        className="max-h-40 w-full rounded-xl object-contain"
+                      />
+                    </button>
+                  </div>
+                )}
 
                 <div className="mt-5 space-y-2.5">
                   {confirmDelete ? (
@@ -718,6 +870,26 @@ export function HistoryScreen({
                 </div>
               </>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* Fullscreen Receipt Lightbox */}
+      {fullReceiptUrl && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/80 p-4"
+          onClick={() => setFullReceiptUrl(null)}
+        >
+          <div className="relative max-h-[85dvh] max-w-2xl" onClick={(e) => e.stopPropagation()}>
+            <button
+              type="button"
+              onClick={() => setFullReceiptUrl(null)}
+              aria-label={t.closeAria}
+              className="absolute -right-2 -top-2 flex h-9 w-9 items-center justify-center rounded-full bg-white text-[#111111] shadow"
+            >
+              <X className="h-5 w-5" aria-hidden="true" />
+            </button>
+            <img src={fullReceiptUrl} alt="Full receipt" className="max-h-[82dvh] rounded-2xl object-contain" />
           </div>
         </div>
       )}

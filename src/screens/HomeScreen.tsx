@@ -3,25 +3,30 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   Bell,
+  CalendarClock,
   ChevronRight,
   Database,
   Eye,
   EyeOff,
+  Layers,
   MoreHorizontal,
   PieChart,
   Plus,
   SlidersHorizontal,
   Target,
   Trash2,
+  Wallet,
   X,
 } from 'lucide-react';
 import type {
   AppCurrency,
   AppLanguage,
+  PentyBill,
   PentyCategory,
   PentyGoal,
   PentyTransaction,
   PentyUser,
+  PentyWallet,
 } from '../types/penty';
 import {
   formatMoney,
@@ -31,8 +36,12 @@ import {
   getNumberLocale,
   useT,
 } from '../i18n/translations';
-import { getMonthKey, getTodayISO, formatMonthTitle } from '../utils/format';
+import { formatFullDate, getMonthKey, getTodayISO, formatMonthTitle } from '../utils/format';
+import { getWalletName } from '../utils/exportData';
 import { buildNotifications, NotificationsModal } from '../components/NotificationsModal';
+import { WalletsModal, WalletTypeIcon } from '../components/WalletsModal';
+import { CategoryBudgetsModal } from '../components/CategoryBudgetsModal';
+import { BillsModal } from '../components/BillsModal';
 
 interface HomeScreenProps {
   language: AppLanguage;
@@ -43,12 +52,24 @@ interface HomeScreenProps {
   hideBalances: boolean;
   hasDemoData: boolean;
   categories: PentyCategory[];
+  wallets: PentyWallet[];
+  walletBalances: Record<string, number>;
+  bills: PentyBill[];
   transactions: PentyTransaction[];
   goals: PentyGoal[];
   onToggleHide: () => void;
   onOpenAdd: () => void;
   onGoTab: (tab: 'home' | 'history' | 'goals' | 'insights' | 'profile') => void;
   onSetBudget: (amount: number) => void;
+  onSetCategoryBudget: (categoryId: string, monthlyBudget?: number) => void;
+  onAddWallet: (w: Omit<PentyWallet, 'id'>) => void;
+  onUpdateWallet: (id: string, patch: Partial<Omit<PentyWallet, 'id'>>) => void;
+  onDeleteWallet: (id: string) => void;
+  onRestoreWallet: (w: PentyWallet) => void;
+  onAddBill: (b: Omit<PentyBill, 'id'>) => void;
+  onPayBill: (id: string) => void;
+  onDeleteBill: (id: string) => void;
+  onRestoreBill: (b: PentyBill) => void;
   onLoadDemo: () => void;
   onClearDemo: () => void;
 }
@@ -62,21 +83,37 @@ export function HomeScreen({
   hideBalances,
   hasDemoData,
   categories,
+  wallets,
+  walletBalances,
+  bills,
   transactions,
   goals,
   onToggleHide,
   onOpenAdd,
   onGoTab,
   onSetBudget,
+  onSetCategoryBudget,
+  onAddWallet,
+  onUpdateWallet,
+  onDeleteWallet,
+  onRestoreWallet,
+  onAddBill,
+  onPayBill,
+  onDeleteBill,
+  onRestoreBill,
   onLoadDemo,
   onClearDemo,
 }: HomeScreenProps) {
   const t = useT(language);
+  const isId = language === 'id';
   const numLocale = getNumberLocale(currency, language);
 
   const [notifOpen, setNotifOpen] = useState(false);
   const [notifReadSignature, setNotifReadSignature] = useState('');
   const [budgetModalOpen, setBudgetModalOpen] = useState(false);
+  const [catBudgetsOpen, setCatBudgetsOpen] = useState(false);
+  const [walletsOpen, setWalletsOpen] = useState(false);
+  const [billsOpen, setBillsOpen] = useState(false);
   const [budgetDraft, setBudgetDraft] = useState('');
   const [moreOpen, setMoreOpen] = useState(false);
   const [confirmAction, setConfirmAction] = useState<'loadDemo' | 'clearDemo' | null>(null);
@@ -115,9 +152,13 @@ export function HomeScreen({
   const shortMonth = new Intl.DateTimeFormat(t.locale, { month: 'short' }).format(new Date());
 
   const notificationsEnabled = user?.notificationsEnabled ?? true;
-  const activeNotifs = buildNotifications(language, currency, monthlyBudget, monthExpense, goals);
+  const activeNotifs = buildNotifications(language, currency, monthlyBudget, monthExpense, goals, bills);
   const notifSignature = activeNotifs.map((n) => n.id).join('|');
   const hasUnreadNotif = notificationsEnabled && notifSignature !== notifReadSignature;
+
+  const unpaidBills = bills
+    .filter((b) => b.paidMonth !== currentMonth)
+    .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
 
   const openBudgetModal = () => {
     setBudgetDraft(String(monthlyBudget > 0 ? monthlyBudget : getDefaultMonthlyBudget(currency)));
@@ -260,23 +301,107 @@ export function HomeScreen({
           <span className="text-xs font-semibold text-[#404040]">{t.more}</span>
         </button>
       </section>
+
+      {/* Multi-Wallet Strip */}
+      <section className="rounded-2xl border border-[#E5E5E0] bg-white p-4">
+        <div className="flex items-center justify-between">
+          <h2 className="text-sm font-bold text-[#111111]">
+            {isId ? 'Dompet Saya' : 'My Wallets'}
+          </h2>
+          <button
+            type="button"
+            onClick={() => setWalletsOpen(true)}
+            className="text-xs font-semibold text-[#111111] underline decoration-[#FACC15] decoration-2 underline-offset-4"
+          >
+            {isId ? 'Kelola' : 'Manage'}
+          </button>
+        </div>
+        <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
+          {wallets.map((w) => {
+            const bal = walletBalances[w.id] ?? w.initialBalance;
+            return (
+              <button
+                key={w.id}
+                type="button"
+                onClick={() => setWalletsOpen(true)}
+                className="flex items-center gap-2.5 rounded-xl border border-[#E5E5E0] bg-[#F7F7F5] p-2.5 text-left hover:border-[#111111]"
+              >
+                <span
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-white"
+                  style={{ backgroundColor: w.color }}
+                >
+                  <WalletTypeIcon type={w.type} className="h-4 w-4" />
+                </span>
+                <div className="min-w-0">
+                  <p className="truncate text-[11px] font-medium text-[#666666]">
+                    {getWalletName(w, language)}
+                  </p>
+                  <p className="truncate text-xs font-bold tabular-nums text-[#111111]">
+                    {formatShortMoney(bal, currency, hideBalances, language)}
+                  </p>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Upcoming Bills Reminder Card */}
+      <button
+        type="button"
+        onClick={() => setBillsOpen(true)}
+        className="flex w-full items-center justify-between gap-3 rounded-2xl border border-[#E5E5E0] bg-white p-4 text-left hover:border-[#111111]"
+      >
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FEF9C3] text-[#111111]">
+            <CalendarClock className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <div className="min-w-0">
+            <p className="text-sm font-bold text-[#111111]">
+              {isId ? 'Pengingat Tagihan' : 'Bill Reminders'}
+              {unpaidBills.length > 0 && (
+                <span className="ml-2 rounded-full bg-[#111111] px-2 py-0.5 text-[10px] font-bold text-[#FACC15]">
+                  {unpaidBills.length}
+                </span>
+              )}
+            </p>
+            <p className="truncate text-xs text-[#666666]">
+              {unpaidBills.length > 0
+                ? `${unpaidBills[0].name} · ${formatShortMoney(unpaidBills[0].amount, currency, hideBalances, language)} · ${formatFullDate(unpaidBills[0].dueDate, language)}`
+                : isId
+                  ? 'Kelola jadwal tagihan rutin & jatuh tempo'
+                  : 'Manage recurring bills & due dates'}
+            </p>
+          </div>
+        </div>
+        <ChevronRight className="h-5 w-5 shrink-0 text-[#666666]" aria-hidden="true" />
+      </button>
         </div>
 
         <div className="space-y-5 lg:col-span-5">
       {/* Monthly Budget Card */}
       {monthlyBudget > 0 ? (
         <section className="rounded-2xl border border-[#E5E5E0] bg-white p-4">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <h2 className="text-sm font-bold text-[#111111]">
               {t.budgetWord} · {formatMonthTitle(currentMonth, language)}
             </h2>
-            <button
-              type="button"
-              onClick={openBudgetModal}
-              className="text-xs font-semibold text-[#111111]"
-            >
-              {t.details}
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setCatBudgetsOpen(true)}
+                className="rounded-full bg-[#FEF9C3] px-2.5 py-1 text-[11px] font-semibold text-[#111111]"
+              >
+                {isId ? 'Per kategori' : 'By category'}
+              </button>
+              <button
+                type="button"
+                onClick={openBudgetModal}
+                className="text-xs font-semibold text-[#111111]"
+              >
+                {t.details}
+              </button>
+            </div>
           </div>
           <p className="mt-2 text-sm font-bold tabular-nums text-[#111111]">
             {formatMoney(monthExpense, currency, hideBalances, language)}{' '}
@@ -383,8 +508,50 @@ export function HomeScreen({
         monthlyBudget={monthlyBudget}
         monthExpense={monthExpense}
         goals={goals}
+        bills={bills}
         onMarkRead={() => setNotifReadSignature(notifSignature)}
         onGoProfile={() => onGoTab('profile')}
+      />
+
+      {/* Multi-Wallet Manager Modal */}
+      <WalletsModal
+        open={walletsOpen}
+        onClose={() => setWalletsOpen(false)}
+        language={language}
+        currency={currency}
+        hideBalances={hideBalances}
+        wallets={wallets}
+        walletBalances={walletBalances}
+        onAddWallet={onAddWallet}
+        onUpdateWallet={onUpdateWallet}
+        onDeleteWallet={onDeleteWallet}
+        onRestoreWallet={onRestoreWallet}
+      />
+
+      {/* Per-Category Budgets Modal */}
+      <CategoryBudgetsModal
+        open={catBudgetsOpen}
+        onClose={() => setCatBudgetsOpen(false)}
+        language={language}
+        currency={currency}
+        categories={categories}
+        transactions={transactions}
+        onSetCategoryBudget={onSetCategoryBudget}
+      />
+
+      {/* Bill Reminders Modal */}
+      <BillsModal
+        open={billsOpen}
+        onClose={() => setBillsOpen(false)}
+        language={language}
+        currency={currency}
+        bills={bills}
+        categories={categories}
+        wallets={wallets}
+        onAddBill={onAddBill}
+        onPayBill={onPayBill}
+        onDeleteBill={onDeleteBill}
+        onRestoreBill={onRestoreBill}
       />
 
       {/* Monthly Budget Detail & Editor Modal */}
@@ -497,6 +664,69 @@ export function HomeScreen({
               </div>
             ) : (
               <div className="space-y-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMoreOpen(false);
+                    setWalletsOpen(true);
+                  }}
+                  className="flex w-full items-center gap-3 rounded-2xl border border-[#E5E5E0] bg-white p-3.5 text-left hover:border-[#111111]"
+                >
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FEF9C3] text-[#111111]">
+                    <Wallet className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  <div>
+                    <p className="text-sm font-bold text-[#111111]">
+                      {isId ? 'Kelola Multi-Dompet' : 'Manage Wallets'}
+                    </p>
+                    <p className="text-xs text-[#666666]">
+                      {wallets.length} {isId ? 'dompet aktif' : 'active wallets'}
+                    </p>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMoreOpen(false);
+                    setCatBudgetsOpen(true);
+                  }}
+                  className="flex w-full items-center gap-3 rounded-2xl border border-[#E5E5E0] bg-white p-3.5 text-left hover:border-[#111111]"
+                >
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FEF9C3] text-[#111111]">
+                    <Layers className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  <div>
+                    <p className="text-sm font-bold text-[#111111]">
+                      {isId ? 'Anggaran per Kategori' : 'Category Budgets'}
+                    </p>
+                    <p className="text-xs text-[#666666]">
+                      {isId ? 'Atur limit pengeluaran per kategori' : 'Set monthly limits per category'}
+                    </p>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMoreOpen(false);
+                    setBillsOpen(true);
+                  }}
+                  className="flex w-full items-center gap-3 rounded-2xl border border-[#E5E5E0] bg-white p-3.5 text-left hover:border-[#111111]"
+                >
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FEF9C3] text-[#111111]">
+                    <CalendarClock className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  <div>
+                    <p className="text-sm font-bold text-[#111111]">
+                      {isId ? 'Pengingat Tagihan' : 'Bill Reminders'}
+                    </p>
+                    <p className="text-xs text-[#666666]">
+                      {unpaidBills.length} {isId ? 'tagihan menunggu bulan ini' : 'bills due this month'}
+                    </p>
+                  </div>
+                </button>
+
                 <button
                   type="button"
                   onClick={() => {

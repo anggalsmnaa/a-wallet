@@ -25,6 +25,31 @@ export interface PentyUser {
   notificationsEnabled: boolean;
   memberSince: string; // e.g. "Nov 2026"
   familyCode: string;
+  joinedFamilyCode?: string;
+}
+
+export type WalletType = 'cash' | 'bank' | 'ewallet';
+
+export interface PentyWallet {
+  id: string;
+  name: string;
+  nameId: string;
+  type: WalletType;
+  initialBalance: number;
+  color: string;
+  isDefault?: boolean;
+}
+
+export interface PentyBill {
+  id: string;
+  name: string;
+  amount: number;
+  dueDate: string; // YYYY-MM-DD
+  categoryId: string;
+  walletId?: string;
+  repeatMonthly: boolean;
+  paidMonth?: string; // YYYY-MM
+  isDemo?: boolean;
 }
 
 export interface PentyCategory {
@@ -42,6 +67,8 @@ export interface PentyTransaction {
   type: TransactionType;
   amount: number;
   categoryId: string;
+  walletId?: string;
+  receiptImage?: string; // compressed JPEG data URL
   note: string;
   date: string; // YYYY-MM-DD
   time: string; // HH:mm
@@ -77,6 +104,8 @@ export interface PentyState {
   monthlyBudget: number;
   hideBalances: boolean;
   categories: PentyCategory[];
+  wallets: PentyWallet[];
+  bills: PentyBill[];
   transactions: PentyTransaction[];
   goals: PentyGoal[];
 }

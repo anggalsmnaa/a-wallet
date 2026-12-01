@@ -1,27 +1,47 @@
 import { useEffect, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
-import { Clock, Home, PieChart, Plus, Target, User, Users } from 'lucide-react';
+import {
+  ArrowLeft,
+  Clock,
+  Home,
+  PieChart,
+  Plus,
+  Target,
+  User,
+  Users,
+  Wallet,
+} from 'lucide-react';
 import { usePentyStore } from './store/usePentyStore';
 import { useCloudFamily } from './store/useCloudFamily';
 import { savePendingInviteCode } from './lib/cloudFamily';
 import { useT } from './i18n/translations';
 import { exportBackupJSON, exportReportPDF, exportTransactionsCSV } from './utils/exportData';
+import type { TransactionType } from './types/penty';
 import type { BookScope } from './types/family';
 import { TallyoLogo } from './components/TallyoLogo';
 import { PublicDownloadGate } from './components/PublicDownloadGate';
 import { AppLockScreen } from './components/AppLockScreen';
 import { OnboardingFlow } from './components/OnboardingFlow';
 import { AddTransactionFlow } from './components/AddTransactionFlow';
-import { HomeScreen } from './screens/HomeScreen';
+import { HomeScreen, type HomeNavTab } from './screens/HomeScreen';
 import { HistoryScreen } from './screens/HistoryScreen';
+import { WalletsScreen } from './screens/WalletsScreen';
 import { FamilyScreen } from './screens/FamilyScreen';
 import { GoalsScreen } from './screens/GoalsScreen';
 import { InsightsScreen } from './screens/InsightsScreen';
 import { ProfileScreen } from './screens/ProfileScreen';
 
-type PentyTab = 'home' | 'history' | 'family' | 'goals' | 'insights' | 'profile';
+type PentyTab = HomeNavTab;
 const TAB_STORAGE_KEY = 'tallyo:active-tab:v1';
-const VALID_TABS: PentyTab[] = ['home', 'history', 'family', 'goals', 'insights', 'profile'];
+const VALID_TABS: PentyTab[] = [
+  'home',
+  'history',
+  'wallets',
+  'goals',
+  'insights',
+  'family',
+  'profile',
+];
 
 function loadSavedTab(): PentyTab {
   try {
@@ -70,10 +90,6 @@ export function App() {
     updateWallet,
     deleteWallet,
     restoreWallet,
-    addBill,
-    payBill,
-    deleteBill,
-    restoreBill,
     addTransaction,
     updateTransaction,
     deleteTransaction,
@@ -94,6 +110,10 @@ export function App() {
   const [tab, setTab] = useState<PentyTab>(loadSavedTab);
   const [addOpen, setAddOpen] = useState(false);
   const [addDefaultBook, setAddDefaultBook] = useState<BookScope>('personal');
+  const [addInitialType, setAddInitialType] = useState<TransactionType>('expense');
+  const [addInitialWalletId, setAddInitialWalletId] = useState<string | undefined>(undefined);
+  const [autoOpenAddWallet, setAutoOpenAddWallet] = useState(false);
+
   const [ownerUnlocked, setOwnerUnlocked] = useState(() => {
     if (Capacitor.isNativePlatform()) return true;
     try {
@@ -207,19 +227,28 @@ export function App() {
     );
   }
 
-  const navItems = [
+  const desktopNavItems = [
     { id: 'home', label: t.tabHome, Icon: Home, badge: 0 },
     { id: 'history', label: t.tabHistory, Icon: Clock, badge: 0 },
-    { id: 'family', label: isId ? 'Keluarga' : 'Family', Icon: Users, badge: cloud.unreadAlertsCount },
+    { id: 'wallets', label: isId ? 'Dompet' : 'Wallets', Icon: Wallet, badge: 0 },
     { id: 'goals', label: t.tabGoals, Icon: Target, badge: 0 },
     { id: 'insights', label: t.tabInsights, Icon: PieChart, badge: 0 },
+    { id: 'family', label: isId ? 'Keluarga' : 'Family', Icon: Users, badge: cloud.unreadAlertsCount },
     { id: 'profile', label: t.tabProfile, Icon: User, badge: 0 },
   ] as const;
 
-  const openAddForBook = (scope: BookScope = 'personal') => {
-    setAddDefaultBook(scope);
+  const openAddFlow = (opts?: {
+    scope?: BookScope;
+    type?: TransactionType;
+    walletId?: string;
+  }) => {
+    setAddDefaultBook(opts?.scope ?? 'personal');
+    setAddInitialType(opts?.type ?? 'expense');
+    setAddInitialWalletId(opts?.walletId);
     setAddOpen(true);
   };
+
+  const isSecondaryMobileView = tab === 'goals' || tab === 'insights' || tab === 'family';
 
   return (
     <div className="min-h-dvh bg-[#F7F7F5] text-[#111111] lg:flex">
@@ -235,7 +264,7 @@ export function App() {
 
         <button
           type="button"
-          onClick={() => openAddForBook('personal')}
+          onClick={() => openAddFlow({ scope: 'personal', type: 'expense' })}
           className="mb-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[#FACC15] text-sm font-bold text-[#111111] transition-colors hover:bg-[#EAB308]"
         >
           <Plus className="h-5 w-5" aria-hidden="true" />
@@ -243,7 +272,7 @@ export function App() {
         </button>
 
         <nav className="space-y-1">
-          {navItems.map(({ id, label, Icon, badge }) => {
+          {desktopNavItems.map(({ id, label, Icon, badge }) => {
             const active = tab === id;
             return (
               <button
@@ -273,7 +302,27 @@ export function App() {
 
       {/* Main Content Container (Mobile full-width / Desktop wide max-w-5xl) */}
       <div className="mx-auto flex min-h-dvh w-full max-w-lg flex-1 flex-col bg-white lg:max-w-5xl lg:bg-transparent">
-        <main className="safe-top flex-1 px-4 pb-24 lg:px-8 lg:py-6 lg:pb-10">
+        <main className="safe-top flex-1 px-4 pb-28 lg:px-8 lg:py-6 lg:pb-10">
+          {/* Mobile Back Pill when viewing Target / Analisis / Keluarga */}
+          {isSecondaryMobileView && (
+            <div className="pb-1 pt-2 lg:hidden">
+              <button
+                type="button"
+                onClick={() => setTab(tab === 'family' ? 'profile' : 'home')}
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[#E5E5E0] bg-[#F7F7F5] px-3 text-xs font-bold text-[#111111]"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                {tab === 'family'
+                  ? isId
+                    ? 'Kembali ke Profil'
+                    : 'Back to Profile'
+                  : isId
+                    ? 'Kembali ke Beranda'
+                    : 'Back to Home'}
+              </button>
+            </div>
+          )}
+
           {tab === 'home' && (
             <HomeScreen
               language={state.language}
@@ -293,7 +342,12 @@ export function App() {
               goals={activeGoals}
               familyAlerts={cloud.familyAlerts}
               onToggleHide={toggleHideBalances}
-              onOpenAdd={() => openAddForBook('personal')}
+              onOpenAdd={() => openAddFlow({ scope: 'personal', type: 'expense' })}
+              onOpenTransfer={() => openAddFlow({ scope: 'personal', type: 'transfer' })}
+              onOpenAddWallet={() => {
+                setAutoOpenAddWallet(true);
+                setTab('wallets');
+              }}
               onGoTab={setTab}
               onSelectLedger={setActiveLedger}
               onAddLedger={addLedger}
@@ -301,16 +355,7 @@ export function App() {
               onDeleteLedger={deleteLedger}
               onSetBudget={setMonthlyBudget}
               onSetCategoryBudget={setCategoryBudget}
-              onAddWallet={addWallet}
-              onUpdateWallet={updateWallet}
-              onDeleteWallet={deleteWallet}
-              onRestoreWallet={restoreWallet}
-              onAddBill={addBill}
-              onPayBill={payBill}
-              onDeleteBill={deleteBill}
-              onRestoreBill={restoreBill}
               onLoadDemo={loadDemoData}
-              onClearDemo={clearDemoData}
             />
           )}
 
@@ -328,6 +373,29 @@ export function App() {
             />
           )}
 
+          {tab === 'wallets' && (
+            <WalletsScreen
+              language={state.language}
+              currency={state.currency}
+              hideBalances={effectiveHideBalances}
+              totalBalance={totals.balance}
+              wallets={activeWallets}
+              walletBalances={walletBalances}
+              transactions={activeTransactions}
+              categories={state.categories}
+              autoOpenAdd={autoOpenAddWallet}
+              onConsumeAutoOpenAdd={() => setAutoOpenAddWallet(false)}
+              onToggleHide={toggleHideBalances}
+              onTransferFromWallet={(walletId) =>
+                openAddFlow({ scope: 'personal', type: 'transfer', walletId })
+              }
+              onAddWallet={addWallet}
+              onUpdateWallet={updateWallet}
+              onDeleteWallet={deleteWallet}
+              onRestoreWallet={restoreWallet}
+            />
+          )}
+
           {tab === 'family' && (
             <FamilyScreen
               language={state.language}
@@ -335,7 +403,7 @@ export function App() {
               localUser={state.user}
               categories={state.categories}
               cloud={cloud}
-              onOpenAddTransaction={(book) => openAddForBook(book)}
+              onOpenAddTransaction={(book) => openAddFlow({ scope: book, type: 'expense' })}
               onSyncLocalUserProfile={updateUser}
             />
           )}
@@ -440,43 +508,106 @@ export function App() {
         </main>
       </div>
 
-      {/* Mobile 6-Tab Bottom Navigation Bar (hidden on lg+ where desktop sidebar is shown) */}
+      {/* BOLD Mobile 5-Slot Bottom Navigation: Beranda | Riwayat | (+) Catat | Dompet | Profil */}
       <nav
         aria-label="Main navigation"
         className="safe-bottom fixed bottom-0 left-0 right-0 z-30 border-t border-[#E5E5E0] bg-white/95 backdrop-blur-md lg:hidden"
       >
-        <div className="mx-auto grid max-w-lg grid-cols-6 items-center px-1 pt-1.5">
-          {navItems.map(({ id, label, Icon, badge }) => {
-            const active = tab === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                onClick={() => setTab(id)}
-                className={`flex min-h-12 flex-col items-center justify-center gap-0.5 text-[10px] font-semibold ${
-                  active ? 'text-[#111111]' : 'text-[#666666]'
-                }`}
-              >
-                <span
-                  className={`relative flex h-8 w-11 items-center justify-center rounded-full transition-colors ${
-                    active ? 'bg-[#FEF9C3]' : ''
-                  }`}
-                >
-                  <Icon className="h-4.5 w-4.5" aria-hidden="true" />
-                  {badge > 0 && (
-                    <span className="absolute right-1.5 top-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-[#C4271B] px-1 text-[9px] font-bold text-white">
-                      {badge}
-                    </span>
-                  )}
+        <div className="mx-auto grid max-w-lg grid-cols-5 items-end px-2 pb-1.5 pt-1.5">
+          {/* 1. Beranda */}
+          <button
+            type="button"
+            onClick={() => setTab('home')}
+            className={`flex min-h-12 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${
+              tab === 'home' || tab === 'goals' || tab === 'insights'
+                ? 'text-[#111111]'
+                : 'text-[#666666]'
+            }`}
+          >
+            <span
+              className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors ${
+                tab === 'home' || tab === 'goals' || tab === 'insights' ? 'bg-[#FEF9C3]' : ''
+              }`}
+            >
+              <Home className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <span>{t.tabHome}</span>
+          </button>
+
+          {/* 2. Riwayat */}
+          <button
+            type="button"
+            onClick={() => setTab('history')}
+            className={`flex min-h-12 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${
+              tab === 'history' ? 'text-[#111111]' : 'text-[#666666]'
+            }`}
+          >
+            <span
+              className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors ${
+                tab === 'history' ? 'bg-[#FEF9C3]' : ''
+              }`}
+            >
+              <Clock className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <span>{t.tabHistory}</span>
+          </button>
+
+          {/* 3. CENTER (+) CATAT FAB */}
+          <div className="flex flex-col items-center justify-end">
+            <button
+              type="button"
+              onClick={() => openAddFlow({ scope: 'personal', type: 'expense' })}
+              aria-label={t.add}
+              className="-mt-6 flex h-14 w-14 items-center justify-center rounded-full border-4 border-white bg-[#111111] text-[#FACC15] shadow-md transition-transform active:scale-95"
+            >
+              <Plus className="h-7 w-7 stroke-[2.6]" aria-hidden="true" />
+            </button>
+          </div>
+
+          {/* 4. Dompet */}
+          <button
+            type="button"
+            onClick={() => setTab('wallets')}
+            className={`flex min-h-12 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${
+              tab === 'wallets' ? 'text-[#111111]' : 'text-[#666666]'
+            }`}
+          >
+            <span
+              className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors ${
+                tab === 'wallets' ? 'bg-[#FEF9C3]' : ''
+              }`}
+            >
+              <Wallet className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <span>{isId ? 'Dompet' : 'Wallets'}</span>
+          </button>
+
+          {/* 5. Profil */}
+          <button
+            type="button"
+            onClick={() => setTab('profile')}
+            className={`flex min-h-12 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${
+              tab === 'profile' || tab === 'family' ? 'text-[#111111]' : 'text-[#666666]'
+            }`}
+          >
+            <span
+              className={`relative flex h-7 w-12 items-center justify-center rounded-full transition-colors ${
+                tab === 'profile' || tab === 'family' ? 'bg-[#FEF9C3]' : ''
+              }`}
+            >
+              <User className="h-5 w-5" aria-hidden="true" />
+              {cloud.unreadAlertsCount > 0 && (
+                <span className="absolute right-2 top-0.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-[#C4271B] px-1 text-[9px] font-bold text-white">
+                  {cloud.unreadAlertsCount}
                 </span>
-                <span className="truncate">{label}</span>
-              </button>
-            );
-          })}
+              )}
+            </span>
+            <span>{t.tabProfile}</span>
+          </button>
         </div>
       </nav>
 
-      {/* Tallyo 4-Step Quick Add Transaction Flow (Supports 3 Books + "Sembunyikan dari keluarga") */}
+      {/* Tallyo 4-Step Quick Add Transaction Flow */}
       <AddTransactionFlow
         open={addOpen}
         onClose={() => setAddOpen(false)}
@@ -490,6 +621,8 @@ export function App() {
         familyName={cloud.family?.name}
         familyRole={cloud.activeRole}
         defaultBookScope={addDefaultBook}
+        initialType={addInitialType}
+        initialWalletId={addInitialWalletId}
         childMembers={cloud.childMembers}
         currentUid={cloud.authUser?.uid}
         onSaveFamilyTx={async (payload) => {

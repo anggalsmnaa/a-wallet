@@ -47,6 +47,8 @@ interface AddTransactionFlowProps {
   familyName?: string;
   familyRole?: FamilyRole | null;
   defaultBookScope?: BookScope;
+  initialType?: TransactionType;
+  initialWalletId?: string;
   childMembers?: FamilyMember[];
   currentUid?: string;
   onSaveFamilyTx?: (tx: {
@@ -124,6 +126,8 @@ export function AddTransactionFlow({
   familyName,
   familyRole = null,
   defaultBookScope = 'personal',
+  initialType = 'expense',
+  initialWalletId,
   childMembers = [],
   currentUid,
   onSaveFamilyTx,
@@ -154,12 +158,19 @@ export function AddTransactionFlow({
   const numLocale = getNumberLocale(currency, language);
 
   const resetForm = () => {
+    const startWallet =
+      initialWalletId && wallets.some((w) => w.id === initialWalletId)
+        ? initialWalletId
+        : wallets[0]?.id ?? 'cash';
+    const otherWallet =
+      wallets.find((w) => w.id !== startWallet)?.id ?? wallets[1]?.id ?? startWallet;
+
     setStep(1);
-    setType('expense');
+    setType(initialType);
     setExpr('');
     setCategoryId('food');
-    setWalletId(wallets[0]?.id ?? 'cash');
-    setToWalletId(wallets[1]?.id ?? wallets[0]?.id ?? 'cash');
+    setWalletId(startWallet);
+    setToWalletId(otherWallet);
     setMember('');
     setReceiptImage(undefined);
     setDate(getTodayISO());

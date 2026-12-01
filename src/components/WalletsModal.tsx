@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Banknote, Building2, Pencil, Plus, RotateCcw, Smartphone, Trash2, X } from 'lucide-react';
+import { Banknote, Building2, CreditCard, Pencil, Plus, RotateCcw, Smartphone, Trash2, X } from 'lucide-react';
 import type { AppCurrency, AppLanguage, PentyWallet, WalletType } from '../types/penty';
 import { formatMoney, getNumberLocale, useT } from '../i18n/translations';
 import { getWalletName } from '../utils/exportData';
@@ -23,6 +23,7 @@ const WALLET_COLORS = ['#111111', '#2563EB', '#EAB308', '#7C3AED', '#CC6F2C', '#
 export function WalletTypeIcon({ type, className = 'h-4 w-4' }: { type: WalletType; className?: string }) {
   if (type === 'bank') return <Building2 className={className} aria-hidden="true" />;
   if (type === 'ewallet') return <Smartphone className={className} aria-hidden="true" />;
+  if (type === 'credit') return <CreditCard className={className} aria-hidden="true" />;
   return <Banknote className={className} aria-hidden="true" />;
 }
 
@@ -232,12 +233,13 @@ export function WalletsModal({
               <p className="mb-1.5 text-xs font-semibold text-[#666666]">
                 {isId ? 'Jenis dompet' : 'Wallet type'}
               </p>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                 {(
                   [
                     { id: 'cash', label: isId ? 'Tunai' : 'Cash' },
-                    { id: 'bank', label: isId ? 'Bank' : 'Bank' },
+                    { id: 'bank', label: 'Bank' },
                     { id: 'ewallet', label: 'E-Wallet' },
+                    { id: 'credit', label: isId ? 'Kartu Kredit' : 'Credit Card' },
                   ] as const
                 ).map((item) => (
                   <button

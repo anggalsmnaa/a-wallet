@@ -5,6 +5,7 @@ import type {
   PentyBill,
   PentyCategory,
   PentyGoal,
+  PentyLedger,
   PentyState,
   PentyTransaction,
   PentyUser,
@@ -43,10 +44,14 @@ function buildCategoriesForCurrency(currency: AppCurrency): PentyCategory[] {
   }));
 }
 
+export const DEFAULT_LEDGERS: PentyLedger[] = [
+  { id: 'default', name: 'Daily Book', nameId: 'Buku Harian', color: '#111111', isDefault: true },
+];
+
 export const DEFAULT_WALLETS: PentyWallet[] = [
-  { id: 'cash', name: 'Cash', nameId: 'Tunai', type: 'cash', initialBalance: 0, color: '#111111', isDefault: true },
-  { id: 'bank', name: 'Bank Account', nameId: 'Rekening Bank', type: 'bank', initialBalance: 0, color: '#2563EB' },
-  { id: 'ewallet', name: 'E-Wallet', nameId: 'Dompet Digital', type: 'ewallet', initialBalance: 0, color: '#EAB308' },
+  { id: 'cash', ledgerId: 'default', name: 'Cash', nameId: 'Tunai', type: 'cash', initialBalance: 0, color: '#111111', isDefault: true },
+  { id: 'bank', ledgerId: 'default', name: 'Bank Account', nameId: 'Rekening Bank', type: 'bank', initialBalance: 0, color: '#2563EB' },
+  { id: 'ewallet', ledgerId: 'default', name: 'E-Wallet', nameId: 'Dompet Digital', type: 'ewallet', initialBalance: 0, color: '#EAB308' },
 ];
 
 const INITIAL_STATE: PentyState = {
@@ -56,6 +61,8 @@ const INITIAL_STATE: PentyState = {
   user: null,
   monthlyBudget: 5000000,
   hideBalances: false,
+  activeLedgerId: 'default',
+  ledgers: DEFAULT_LEDGERS,
   categories: PENTY_CATEGORIES,
   wallets: DEFAULT_WALLETS,
   bills: [],
@@ -72,6 +79,12 @@ function loadState(): PentyState {
     const currency = parsed.currency ?? getDefaultCurrencyForLanguage(language);
     const transactions = Array.isArray(parsed.transactions) ? parsed.transactions : [];
     const goals = Array.isArray(parsed.goals) ? parsed.goals : [];
+    const ledgers =
+      Array.isArray(parsed.ledgers) && parsed.ledgers.length > 0 ? parsed.ledgers : DEFAULT_LEDGERS;
+    const activeLedgerId =
+      parsed.activeLedgerId && ledgers.some((l) => l.id === parsed.activeLedgerId)
+        ? parsed.activeLedgerId
+        : ledgers[0].id;
     const wallets =
       Array.isArray(parsed.wallets) && parsed.wallets.length > 0 ? parsed.wallets : DEFAULT_WALLETS;
     const bills = Array.isArray(parsed.bills) ? parsed.bills : [];
@@ -107,6 +120,8 @@ function loadState(): PentyState {
       language,
       currency,
       monthlyBudget,
+      activeLedgerId,
+      ledgers,
       categories,
       wallets,
       bills,
@@ -387,16 +402,68 @@ export function usePentyStore() {
     }
   }, []);
 
-  const addWallet = useCallback((wallet: Omit<PentyWallet, 'id'>) => {
-    const item: PentyWallet = {
-      ...wallet,
-      id: `w-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+  const setActiveLedger = useCallback((ledgerId: string) => {
+    setState((prev) => ({ ...prev, activeLedgerId: ledgerId }));
+  }, []);
+
+  const addLedger = useCallback((ledger: Omit<PentyLedger, 'id'>) => {
+    const id = `ledger-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const item: PentyLedger = { ...ledger, id };
+    const defaultWallet: PentyWallet = {
+      id: `w-${Date.now()}-cash`,
+      ledgerId: id,
+      name: 'Cash',
+      nameId: 'Tunai',
+      type: 'cash',
+      initialBalance: 0,
+      color: ledger.color || '#111111',
+      isDefault: true,
     };
     setState((prev) => ({
       ...prev,
-      wallets: [...prev.wallets, item],
+      ledgers: [...prev.ledgers, item],
+      wallets: [...prev.wallets, defaultWallet],
+      activeLedgerId: id,
     }));
     return item;
+  }, []);
+
+  const updateLedger = useCallback((id: string, patch: Partial<Omit<PentyLedger, 'id'>>) => {
+    setState((prev) => ({
+      ...prev,
+      ledgers: prev.ledgers.map((l) => (l.id === id ? { ...l, ...patch } : l)),
+    }));
+  }, []);
+
+  const deleteLedger = useCallback((id: string) => {
+    setState((prev) => {
+      if (prev.ledgers.length <= 1) return prev;
+      const remaining = prev.ledgers.filter((l) => l.id !== id);
+      const nextActive = prev.activeLedgerId === id ? remaining[0].id : prev.activeLedgerId;
+      return {
+        ...prev,
+        ledgers: remaining,
+        activeLedgerId: nextActive,
+        wallets: prev.wallets.filter((w) => (w.ledgerId || 'default') !== id),
+        bills: prev.bills.filter((b) => (b.ledgerId || 'default') !== id),
+        transactions: prev.transactions.filter((tx) => (tx.ledgerId || 'default') !== id),
+        goals: prev.goals.filter((g) => (g.ledgerId || 'default') !== id),
+      };
+    });
+  }, []);
+
+  const addWallet = useCallback((wallet: Omit<PentyWallet, 'id'>) => {
+    setState((prev) => {
+      const item: PentyWallet = {
+        ...wallet,
+        ledgerId: wallet.ledgerId ?? prev.activeLedgerId,
+        id: `w-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      };
+      return {
+        ...prev,
+        wallets: [...prev.wallets, item],
+      };
+    });
   }, []);
 
   const updateWallet = useCallback((id: string, patch: Partial<Omit<PentyWallet, 'id'>>) => {
@@ -429,15 +496,17 @@ export function usePentyStore() {
   }, []);
 
   const addBill = useCallback((bill: Omit<PentyBill, 'id'>) => {
-    const item: PentyBill = {
-      ...bill,
-      id: `bill-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-    };
-    setState((prev) => ({
-      ...prev,
-      bills: [item, ...prev.bills],
-    }));
-    return item;
+    setState((prev) => {
+      const item: PentyBill = {
+        ...bill,
+        ledgerId: bill.ledgerId ?? prev.activeLedgerId,
+        id: `bill-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      };
+      return {
+        ...prev,
+        bills: [item, ...prev.bills],
+      };
+    });
   }, []);
 
   const updateBill = useCallback((id: string, patch: Partial<Omit<PentyBill, 'id'>>) => {
@@ -516,17 +585,19 @@ export function usePentyStore() {
   const addTransaction = useCallback((tx: Omit<PentyTransaction, 'id' | 'createdAt' | 'time'>) => {
     const now = new Date();
     const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-    const item: PentyTransaction = {
-      ...tx,
-      id: `tx-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      time,
-      createdAt: Date.now(),
-    };
-    setState((prev) => ({
-      ...prev,
-      transactions: [item, ...prev.transactions],
-    }));
-    return item;
+    setState((prev) => {
+      const item: PentyTransaction = {
+        ...tx,
+        ledgerId: tx.ledgerId ?? prev.activeLedgerId,
+        id: `tx-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        time,
+        createdAt: Date.now(),
+      };
+      return {
+        ...prev,
+        transactions: [item, ...prev.transactions],
+      };
+    });
   }, []);
 
   const deleteTransaction = useCallback((id: string) => {
@@ -564,6 +635,7 @@ export function usePentyStore() {
       const copy = DEMO_COPY[prev.language] ?? DEMO_COPY.en;
       const item: PentyGoal = {
         ...goal,
+        ledgerId: goal.ledgerId ?? prev.activeLedgerId,
         id: `g-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         deposits:
           goal.savedAmount > 0
@@ -575,6 +647,7 @@ export function usePentyStore() {
           ? [
               {
                 id: `tx-goal-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                ledgerId: goal.ledgerId ?? prev.activeLedgerId,
                 type: 'expense',
                 amount: goal.savedAmount,
                 categoryId: 'savings',
@@ -607,6 +680,7 @@ export function usePentyStore() {
         : `${copy.depositToGoalPrefix}: ${targetGoal.name}`;
       const linkedTx: PentyTransaction = {
         id: `tx-goal-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        ledgerId: targetGoal.ledgerId ?? prev.activeLedgerId,
         type: 'expense',
         amount,
         categoryId: 'savings',
@@ -649,6 +723,7 @@ export function usePentyStore() {
         : `${copy.withdrawFromGoalPrefix}: ${targetGoal.name}`;
       const linkedTx: PentyTransaction = {
         id: `tx-goal-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        ledgerId: targetGoal.ledgerId ?? prev.activeLedgerId,
         type: 'income',
         amount: actual,
         categoryId: 'savings',
@@ -838,36 +913,70 @@ export function usePentyStore() {
     [state.transactions, state.goals, state.bills]
   );
 
+  const activeWallets = useMemo(
+    () => state.wallets.filter((w) => (w.ledgerId || 'default') === state.activeLedgerId),
+    [state.wallets, state.activeLedgerId]
+  );
+
+  const activeTransactions = useMemo(
+    () => state.transactions.filter((tx) => (tx.ledgerId || 'default') === state.activeLedgerId),
+    [state.transactions, state.activeLedgerId]
+  );
+
+  const activeGoals = useMemo(
+    () => state.goals.filter((g) => (g.ledgerId || 'default') === state.activeLedgerId),
+    [state.goals, state.activeLedgerId]
+  );
+
+  const activeBills = useMemo(
+    () => state.bills.filter((b) => (b.ledgerId || 'default') === state.activeLedgerId),
+    [state.bills, state.activeLedgerId]
+  );
+
   const walletBalances = useMemo(() => {
     const map: Record<string, number> = {};
-    for (const w of state.wallets) {
+    for (const w of activeWallets) {
       map[w.id] = w.initialBalance;
     }
-    const defaultId = state.wallets[0]?.id ?? 'cash';
-    for (const tx of state.transactions) {
+    const defaultId = activeWallets[0]?.id ?? 'cash';
+    for (const tx of activeTransactions) {
+      if (tx.type === 'transfer') {
+        const fromId = tx.walletId && map[tx.walletId] !== undefined ? tx.walletId : defaultId;
+        const toId = tx.toWalletId && map[tx.toWalletId] !== undefined ? tx.toWalletId : defaultId;
+        if (fromId !== toId) {
+          map[fromId] = (map[fromId] ?? 0) - tx.amount;
+          map[toId] = (map[toId] ?? 0) + tx.amount;
+        }
+        continue;
+      }
       const wid = tx.walletId && map[tx.walletId] !== undefined ? tx.walletId : defaultId;
       map[wid] = (map[wid] ?? 0) + (tx.type === 'income' ? tx.amount : -tx.amount);
     }
     return map;
-  }, [state.wallets, state.transactions]);
+  }, [activeWallets, activeTransactions]);
 
   const totals = useMemo(() => {
     let totalIncome = 0;
     let totalExpense = 0;
-    for (const tx of state.transactions) {
+    for (const tx of activeTransactions) {
+      if (tx.type === 'transfer') continue;
       if (tx.type === 'income') totalIncome += tx.amount;
       else totalExpense += tx.amount;
     }
-    const initialSum = state.wallets.reduce((acc, w) => acc + w.initialBalance, 0);
+    const initialSum = activeWallets.reduce((acc, w) => acc + w.initialBalance, 0);
     return {
       balance: initialSum + totalIncome - totalExpense,
       totalIncome,
       totalExpense,
     };
-  }, [state.transactions, state.wallets]);
+  }, [activeTransactions, activeWallets]);
 
   return {
     state,
+    activeWallets,
+    activeTransactions,
+    activeGoals,
+    activeBills,
     totals,
     walletBalances,
     hasDemoData,
@@ -884,6 +993,10 @@ export function usePentyStore() {
     toggleHideBalances,
     setMonthlyBudget,
     setCategoryBudget,
+    setActiveLedger,
+    addLedger,
+    updateLedger,
+    deleteLedger,
     addWallet,
     updateWallet,
     deleteWallet,

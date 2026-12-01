@@ -1,6 +1,6 @@
 export type AppLanguage = 'id' | 'en' | 'fr' | 'de' | 'es';
 export type AppCurrency = 'IDR' | 'USD' | 'EUR' | 'SGD' | 'JPY' | 'GBP' | 'AMD';
-export type TransactionType = 'expense' | 'income';
+export type TransactionType = 'expense' | 'income' | 'transfer';
 
 export type CategoryIconKey =
   | 'utensils'
@@ -31,10 +31,19 @@ export interface PentyUser {
   joinedFamilyCode?: string;
 }
 
-export type WalletType = 'cash' | 'bank' | 'ewallet';
+export type WalletType = 'cash' | 'bank' | 'ewallet' | 'credit';
+
+export interface PentyLedger {
+  id: string;
+  name: string;
+  nameId: string;
+  color: string;
+  isDefault?: boolean;
+}
 
 export interface PentyWallet {
   id: string;
+  ledgerId?: string;
   name: string;
   nameId: string;
   type: WalletType;
@@ -45,6 +54,7 @@ export interface PentyWallet {
 
 export interface PentyBill {
   id: string;
+  ledgerId?: string;
   name: string;
   amount: number;
   dueDate: string; // YYYY-MM-DD
@@ -67,10 +77,13 @@ export interface PentyCategory {
 
 export interface PentyTransaction {
   id: string;
+  ledgerId?: string;
   type: TransactionType;
   amount: number;
   categoryId: string;
   walletId?: string;
+  toWalletId?: string; // For inter-account transfers
+  member?: string; // Optional family/member tag
   receiptImage?: string; // compressed JPEG data URL
   note: string;
   date: string; // YYYY-MM-DD
@@ -89,6 +102,7 @@ export interface GoalDeposit {
 
 export interface PentyGoal {
   id: string;
+  ledgerId?: string;
   name: string;
   targetAmount: number;
   savedAmount: number;
@@ -106,6 +120,8 @@ export interface PentyState {
   user: PentyUser | null;
   monthlyBudget: number;
   hideBalances: boolean;
+  activeLedgerId: string;
+  ledgers: PentyLedger[];
   categories: PentyCategory[];
   wallets: PentyWallet[];
   bills: PentyBill[];

@@ -29,6 +29,10 @@ function loadSavedTab(): PentyTab {
 export function App() {
   const {
     state,
+    activeWallets,
+    activeTransactions,
+    activeGoals,
+    activeBills,
     totals,
     walletBalances,
     hasDemoData,
@@ -45,6 +49,10 @@ export function App() {
     toggleHideBalances,
     setMonthlyBudget,
     setCategoryBudget,
+    setActiveLedger,
+    addLedger,
+    updateLedger,
+    deleteLedger,
     addWallet,
     updateWallet,
     deleteWallet,
@@ -158,15 +166,21 @@ export function App() {
             monthlyBudget={state.monthlyBudget}
             hideBalances={state.hideBalances}
             hasDemoData={hasDemoData}
+            ledgers={state.ledgers}
+            activeLedgerId={state.activeLedgerId}
             categories={state.categories}
-            wallets={state.wallets}
+            wallets={activeWallets}
             walletBalances={walletBalances}
-            bills={state.bills}
-            transactions={state.transactions}
-            goals={state.goals}
+            bills={activeBills}
+            transactions={activeTransactions}
+            goals={activeGoals}
             onToggleHide={toggleHideBalances}
             onOpenAdd={() => setAddOpen(true)}
             onGoTab={setTab}
+            onSelectLedger={setActiveLedger}
+            onAddLedger={addLedger}
+            onUpdateLedger={updateLedger}
+            onDeleteLedger={deleteLedger}
             onSetBudget={setMonthlyBudget}
             onSetCategoryBudget={setCategoryBudget}
             onAddWallet={addWallet}
@@ -188,8 +202,8 @@ export function App() {
             currency={state.currency}
             hideBalances={state.hideBalances}
             categories={state.categories}
-            wallets={state.wallets}
-            transactions={state.transactions}
+            wallets={activeWallets}
+            transactions={activeTransactions}
             onUpdateTransaction={updateTransaction}
             onDeleteTransaction={deleteTransaction}
             onRestoreTransaction={restoreTransaction}
@@ -201,7 +215,7 @@ export function App() {
             language={state.language}
             currency={state.currency}
             hideBalances={state.hideBalances}
-            goals={state.goals}
+            goals={activeGoals}
             onAddGoal={addGoal}
             onUpdateGoal={updateGoal}
             onDeposit={depositToGoal}
@@ -217,7 +231,9 @@ export function App() {
             currency={state.currency}
             hideBalances={state.hideBalances}
             categories={state.categories}
-            transactions={state.transactions}
+            wallets={activeWallets}
+            goals={activeGoals}
+            transactions={activeTransactions}
           />
         )}
 
@@ -227,8 +243,8 @@ export function App() {
             currency={state.currency}
             user={state.user}
             monthlyBudget={state.monthlyBudget}
-            transactionCount={state.transactions.length}
-            goalCount={state.goals.length}
+            transactionCount={activeTransactions.length}
+            goalCount={activeGoals.length}
             hasDemoData={hasDemoData}
             onUpdateUser={updateUser}
             onChangeLanguage={(lang) => setLanguage(lang, state.transactions.length === 0)}
@@ -238,14 +254,20 @@ export function App() {
             onLeaveFamily={leaveFamily}
             onExportCSV={() =>
               exportTransactionsCSV(
-                state.transactions,
+                activeTransactions,
                 state.categories,
-                state.wallets,
+                activeWallets,
                 state.language,
                 state.currency
               )
             }
-            onExportPDF={() => exportReportPDF(state, totals, walletBalances)}
+            onExportPDF={() =>
+              exportReportPDF(
+                { ...state, transactions: activeTransactions, wallets: activeWallets },
+                totals,
+                walletBalances
+              )
+            }
             onExportBackup={() => exportBackupJSON(state)}
             onImportBackup={importBackup}
             onClearDemo={clearDemoData}
@@ -293,9 +315,10 @@ export function App() {
         onClose={() => setAddOpen(false)}
         language={state.language}
         currency={state.currency}
+        user={state.user}
         categories={state.categories}
-        wallets={state.wallets}
-        transactions={state.transactions}
+        wallets={activeWallets}
+        transactions={activeTransactions}
         onSave={addTransaction}
       />
     </div>

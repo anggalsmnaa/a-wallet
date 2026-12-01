@@ -56,7 +56,7 @@ export function HistoryScreen({
   const numLocale = getNumberLocale(currency, language);
 
   const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState<'all' | 'expense' | 'income'>('all');
+  const [filter, setFilter] = useState<'all' | 'expense' | 'income' | 'transfer'>('all');
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [walletFilter, setWalletFilter] = useState<string>('all');
   const [dateFrom, setDateFrom] = useState<string>('');
@@ -96,7 +96,7 @@ export function HistoryScreen({
     let moneyIn = 0;
     let moneyOut = 0;
     for (const tx of transactions) {
-      if (getMonthKey(tx.date) !== currentMonth) continue;
+      if (tx.type === 'transfer' || getMonthKey(tx.date) !== currentMonth) continue;
       if (tx.type === 'income') moneyIn += tx.amount;
       else moneyOut += tx.amount;
     }
@@ -108,19 +108,34 @@ export function HistoryScreen({
     return transactions.filter((tx) => {
       if (filter !== 'all' && tx.type !== filter) return false;
       if (categoryFilter !== 'all' && tx.categoryId !== categoryFilter) return false;
-      if (walletFilter !== 'all' && (tx.walletId || 'cash') !== walletFilter) return false;
+      if (
+        walletFilter !== 'all' &&
+        (tx.walletId || 'cash') !== walletFilter &&
+        tx.toWalletId !== walletFilter
+      )
+        return false;
       if (dateFrom && tx.date < dateFrom) return false;
       if (dateTo && tx.date > dateTo) return false;
       if (!q) return true;
       const cat = catMap[tx.categoryId];
       const catName = getCategoryName(cat, language).toLowerCase();
       const wName = getWalletName(walletMap[tx.walletId || 'cash'], language).toLowerCase();
-      return tx.note.toLowerCase().includes(q) || catName.includes(q) || wName.includes(q);
+      const memberName = (tx.member || '').toLowerCase();
+      return (
+        tx.note.toLowerCase().includes(q) ||
+        catName.includes(q) ||
+        wName.includes(q) ||
+        memberName.includes(q)
+      );
     });
   }, [transactions, filter, categoryFilter, walletFilter, dateFrom, dateTo, query, catMap, walletMap, language]);
 
   const searchNet = useMemo(
-    () => filtered.reduce((acc, tx) => acc + (tx.type === 'income' ? tx.amount : -tx.amount), 0),
+    () =>
+      filtered.reduce(
+        (acc, tx) => acc + (tx.type === 'transfer' ? 0 : tx.type === 'income' ? tx.amount : -tx.amount),
+        0
+      ),
     [filtered]
   );
 
@@ -129,7 +144,9 @@ export function HistoryScreen({
     for (const tx of filtered) {
       if (!map[tx.date]) map[tx.date] = { items: [], net: 0 };
       map[tx.date].items.push(tx);
-      map[tx.date].net += tx.type === 'income' ? tx.amount : -tx.amount;
+      if (tx.type !== 'transfer') {
+        map[tx.date].net += tx.type === 'income' ? tx.amount : -tx.amount;
+      }
     }
     return Object.entries(map).sort(([a], [b]) => b.localeCompare(a));
   }, [filtered]);
@@ -259,6 +276,7 @@ export function HistoryScreen({
             { id: 'all', label: t.all },
             { id: 'expense', label: t.expenses },
             { id: 'income', label: t.income },
+            { id: 'transfer', label: 'Transfer' },
           ] as const
         ).map((item) => (
           <button
@@ -389,10 +407,25 @@ export function HistoryScreen({
                           <p className="truncate text-[15px] font-semibold text-[#111111]">
                             {tx.note || catLabel}
                           </p>
-                          <p className="mt-0.5 flex items-center gap-1.5 text-xs text-[#666666]">
-                            <span>{catLabel}</span>
+                          <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-[#666666]">
+                            <span>{tx.type === 'transfer' ? 'Transfer' : catLabel}</span>
                             <span>·</span>
-                            <span>{getWalletName(walletMap[tx.walletId || 'cash'], language)}</span>
+                            <span>
+                              {tx.type === 'transfer' && tx.toWalletId
+                                ? `${getWalletName(walletMap[tx.walletId || 'cash'], language)} → ${getWalletName(
+                                    walletMap[tx.toWalletId],
+                                    language
+                                  )}`
+                                : getWalletName(walletMap[tx.walletId || 'cash'], language)}
+                            </span>
+                            {tx.member && (
+                              <>
+                                <span>·</span>
+                                <span className="rounded-full bg-[#FEF9C3] px-1.5 py-0.5 text-[10px] font-semibold text-[#111111]">
+                                  {tx.member}
+                                </span>
+                              </>
+                            )}
                             <span>·</span>
                             <span>{tx.time}</span>
                             {tx.receiptImage && (
@@ -402,7 +435,7 @@ export function HistoryScreen({
                         </div>
                       </div>
                       <span className="shrink-0 font-bold tabular-nums text-[#111111]">
-                        {tx.type === 'income' ? '+' : '-'}
+                        {tx.type === 'transfer' ? '⇄ ' : tx.type === 'income' ? '+' : '-'}
                         {formatMoney(tx.amount, currency, hideBalances, language)}
                       </span>
                     </button>
@@ -763,22 +796,35 @@ export function HistoryScreen({
                   <div className="flex justify-between px-4 py-3">
                     <span className="text-[#666666]">{t.amountLabel}</span>
                     <span className="font-bold tabular-nums">
-                      {selectedTx.type === 'income' ? '+' : '-'}
+                      {selectedTx.type === 'transfer' ? '⇄ ' : selectedTx.type === 'income' ? '+' : '-'}
                       {formatMoney(selectedTx.amount, currency, false, language)}
                     </span>
                   </div>
                   <div className="flex justify-between px-4 py-3">
                     <span className="text-[#666666]">{t.categoryLabel}</span>
                     <span className="font-semibold">
-                      {getCategoryName(catMap[selectedTx.categoryId], language)}
+                      {selectedTx.type === 'transfer'
+                        ? 'Transfer'
+                        : getCategoryName(catMap[selectedTx.categoryId], language)}
                     </span>
                   </div>
                   <div className="flex justify-between px-4 py-3">
                     <span className="text-[#666666]">{isId ? 'Dompet' : 'Wallet'}</span>
                     <span className="font-semibold">
-                      {getWalletName(walletMap[selectedTx.walletId || 'cash'], language)}
+                      {selectedTx.type === 'transfer' && selectedTx.toWalletId
+                        ? `${getWalletName(walletMap[selectedTx.walletId || 'cash'], language)} → ${getWalletName(
+                            walletMap[selectedTx.toWalletId],
+                            language
+                          )}`
+                        : getWalletName(walletMap[selectedTx.walletId || 'cash'], language)}
                     </span>
                   </div>
+                  {selectedTx.member && (
+                    <div className="flex justify-between px-4 py-3">
+                      <span className="text-[#666666]">{isId ? 'Anggota' : 'Member'}</span>
+                      <span className="font-semibold">{selectedTx.member}</span>
+                    </div>
+                  )}
                   <div className="flex justify-between px-4 py-3">
                     <span className="text-[#666666]">{t.dateLabel}</span>
                     <span className="font-semibold">

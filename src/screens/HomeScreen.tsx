@@ -3,7 +3,9 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   Bell,
+  BookOpen,
   CalendarClock,
+  ChevronDown,
   ChevronRight,
   Database,
   Eye,
@@ -24,6 +26,7 @@ import type {
   PentyBill,
   PentyCategory,
   PentyGoal,
+  PentyLedger,
   PentyTransaction,
   PentyUser,
   PentyWallet,
@@ -42,6 +45,7 @@ import { buildNotifications, NotificationsModal } from '../components/Notificati
 import { WalletsModal, WalletTypeIcon } from '../components/WalletsModal';
 import { CategoryBudgetsModal } from '../components/CategoryBudgetsModal';
 import { BillsModal } from '../components/BillsModal';
+import { getLedgerName, LedgersModal } from '../components/LedgersModal';
 
 interface HomeScreenProps {
   language: AppLanguage;
@@ -51,6 +55,8 @@ interface HomeScreenProps {
   monthlyBudget: number;
   hideBalances: boolean;
   hasDemoData: boolean;
+  ledgers: PentyLedger[];
+  activeLedgerId: string;
   categories: PentyCategory[];
   wallets: PentyWallet[];
   walletBalances: Record<string, number>;
@@ -60,6 +66,10 @@ interface HomeScreenProps {
   onToggleHide: () => void;
   onOpenAdd: () => void;
   onGoTab: (tab: 'home' | 'history' | 'goals' | 'insights' | 'profile') => void;
+  onSelectLedger: (id: string) => void;
+  onAddLedger: (ledger: Omit<PentyLedger, 'id'>) => void;
+  onUpdateLedger: (id: string, patch: Partial<Omit<PentyLedger, 'id'>>) => void;
+  onDeleteLedger: (id: string) => void;
   onSetBudget: (amount: number) => void;
   onSetCategoryBudget: (categoryId: string, monthlyBudget?: number) => void;
   onAddWallet: (w: Omit<PentyWallet, 'id'>) => void;
@@ -82,6 +92,8 @@ export function HomeScreen({
   monthlyBudget,
   hideBalances,
   hasDemoData,
+  ledgers,
+  activeLedgerId,
   categories,
   wallets,
   walletBalances,
@@ -91,6 +103,10 @@ export function HomeScreen({
   onToggleHide,
   onOpenAdd,
   onGoTab,
+  onSelectLedger,
+  onAddLedger,
+  onUpdateLedger,
+  onDeleteLedger,
   onSetBudget,
   onSetCategoryBudget,
   onAddWallet,
@@ -114,9 +130,12 @@ export function HomeScreen({
   const [catBudgetsOpen, setCatBudgetsOpen] = useState(false);
   const [walletsOpen, setWalletsOpen] = useState(false);
   const [billsOpen, setBillsOpen] = useState(false);
+  const [ledgersOpen, setLedgersOpen] = useState(false);
   const [budgetDraft, setBudgetDraft] = useState('');
   const [moreOpen, setMoreOpen] = useState(false);
   const [confirmAction, setConfirmAction] = useState<'loadDemo' | 'clearDemo' | null>(null);
+
+  const activeLedger = ledgers.find((l) => l.id === activeLedgerId) ?? ledgers[0];
 
   const currentMonth = getMonthKey(getTodayISO());
   const todayDay = new Date().getDate();
@@ -200,15 +219,27 @@ export function HomeScreen({
           </div>
         </button>
 
-        <button
-          type="button"
-          onClick={() => setNotifOpen(true)}
-          aria-label={t.notificationsTitle}
-          className="relative flex h-11 w-11 items-center justify-center rounded-full border border-[#E5E5E0] bg-[#F7F7F5] text-[#111111]"
-        >
-          <Bell className="h-5 w-5" aria-hidden="true" />
-          {hasUnreadNotif && <span className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full bg-[#C4271B]" />}
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setLedgersOpen(true)}
+            className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[#E5E5E0] bg-white px-3 text-xs font-bold text-[#111111] hover:border-[#111111]"
+          >
+            <BookOpen className="h-3.5 w-3.5 text-[#111111]" aria-hidden="true" />
+            <span className="max-w-24 truncate">{getLedgerName(activeLedger, language)}</span>
+            <ChevronDown className="h-3.5 w-3.5 text-[#666666]" aria-hidden="true" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setNotifOpen(true)}
+            aria-label={t.notificationsTitle}
+            className="relative flex h-11 w-11 items-center justify-center rounded-full border border-[#E5E5E0] bg-[#F7F7F5] text-[#111111]"
+          >
+            <Bell className="h-5 w-5" aria-hidden="true" />
+            {hasUnreadNotif && <span className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full bg-[#C4271B]" />}
+          </button>
+        </div>
       </header>
 
       {/* Responsive 2-column Dashboard Grid on Desktop */}
@@ -560,6 +591,19 @@ export function HomeScreen({
         onPayBill={onPayBill}
         onDeleteBill={onDeleteBill}
         onRestoreBill={onRestoreBill}
+      />
+
+      {/* Multi-Ledger Manager Modal */}
+      <LedgersModal
+        open={ledgersOpen}
+        onClose={() => setLedgersOpen(false)}
+        language={language}
+        ledgers={ledgers}
+        activeLedgerId={activeLedgerId}
+        onSelectLedger={onSelectLedger}
+        onAddLedger={onAddLedger}
+        onUpdateLedger={onUpdateLedger}
+        onDeleteLedger={onDeleteLedger}
       />
 
       {/* Monthly Budget Detail & Editor Modal */}

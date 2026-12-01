@@ -4,7 +4,9 @@ import type {
   AppCurrency,
   AppLanguage,
   PentyCategory,
+  PentyGoal,
   PentyTransaction,
+  PentyWallet,
 } from '../types/penty';
 import {
   formatMoney,
@@ -19,6 +21,8 @@ interface InsightsScreenProps {
   currency: AppCurrency;
   hideBalances: boolean;
   categories: PentyCategory[];
+  wallets?: PentyWallet[];
+  goals?: PentyGoal[];
   transactions: PentyTransaction[];
 }
 
@@ -27,9 +31,12 @@ export function InsightsScreen({
   currency,
   hideBalances,
   categories,
+  wallets = [],
+  goals = [],
   transactions,
 }: InsightsScreenProps) {
   const t = useT(language);
+  const isId = language === 'id';
   const [analysisType, setAnalysisType] = useState<'expense' | 'income'>('expense');
   const [period, setPeriod] = useState<'week' | 'month' | 'year'>('month');
   const [viewMode, setViewMode] = useState<'chart' | 'list'>('chart');
@@ -141,6 +148,30 @@ export function InsightsScreen({
     const max = Math.max(1, ...bars.map((b) => b.amount));
     return { bars, max };
   }, [transactions, analysisType, activeMonthKey, t.locale]);
+
+  // 6-month Net Worth / Asset Trend
+  const assetTrend = useMemo(() => {
+    const initialSum = wallets.reduce((acc, w) => acc + w.initialBalance, 0);
+    const goalSavedSum = goals.reduce((acc, g) => acc + g.savedAmount, 0);
+    const points: { key: string; label: string; value: number }[] = [];
+    const base = new Date();
+    base.setDate(1);
+    for (let i = 5; i >= 0; i--) {
+      const d = new Date(base.getFullYear(), base.getMonth() - i, 1);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      const label = new Intl.DateTimeFormat(t.locale, { month: 'short' }).format(d);
+      const netCashflowUpToMonth = transactions
+        .filter((tx) => tx.type !== 'transfer' && getMonthKey(tx.date) <= key)
+        .reduce((acc, tx) => acc + (tx.type === 'income' ? tx.amount : -tx.amount), 0);
+      const value = initialSum + netCashflowUpToMonth + (i === 0 ? goalSavedSum : 0);
+      points.push({ key, label, value });
+    }
+    const vals = points.map((p) => p.value);
+    const min = Math.min(0, ...vals);
+    const max = Math.max(1, ...vals);
+    const range = Math.max(1, max - min);
+    return { points, min, max, range };
+  }, [wallets, goals, transactions, t.locale]);
 
   const topCategory = breakdown[0];
   const daysElapsed = Math.max(1, new Date(getTodayISO()).getDate());
@@ -444,6 +475,76 @@ export function InsightsScreen({
           </div>
         </section>
       </div>
+
+      {/* 6-Month Net Worth / Asset Trend Chart */}
+      <section className="rounded-2xl border border-[#E5E5E0] bg-white p-4">
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="text-sm font-bold text-[#111111]">
+              {isId ? 'Tren Kekayaan Bersih (6 Bulan)' : 'Net Worth & Asset Trend (6 Months)'}
+            </h2>
+            <p className="text-[11px] text-[#666666]">
+              {isId ? 'Saldo dompet + tabungan target' : 'Wallet balances + goal savings'}
+            </p>
+          </div>
+          <span className="rounded-full bg-[#FEF9C3] px-3 py-1 text-xs font-bold tabular-nums text-[#111111]">
+            {formatShortMoney(
+              assetTrend.points[assetTrend.points.length - 1]?.value ?? 0,
+              currency,
+              hideBalances,
+              language
+            )}
+          </span>
+        </div>
+
+        <div className="mt-4">
+          {(() => {
+            const w = 520;
+            const h = 130;
+            const padX = 28;
+            const padY = 18;
+            const coords = assetTrend.points.map((pt, idx) => {
+              const x = padX + (idx * (w - padX * 2)) / Math.max(1, assetTrend.points.length - 1);
+              const y =
+                h -
+                padY -
+                ((pt.value - assetTrend.min) / assetTrend.range) * (h - padY * 2);
+              return { ...pt, x, y };
+            });
+            const linePath = coords.map((c, i) => `${i === 0 ? 'M' : 'L'} ${c.x} ${c.y}`).join(' ');
+            const areaPath = `${linePath} L ${coords[coords.length - 1].x} ${h - padY} L ${coords[0].x} ${h - padY} Z`;
+            return (
+              <>
+                <svg viewBox={`0 0 ${w} ${h}`} className="h-32 w-full overflow-visible">
+                  <defs>
+                    <linearGradient id="tallyo-asset-grad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#FACC15" stopOpacity="0.45" />
+                      <stop offset="100%" stopColor="#FEF9C3" stopOpacity="0.05" />
+                    </linearGradient>
+                  </defs>
+                  <path d={areaPath} fill="url(#tallyo-asset-grad)" />
+                  <path d={linePath} fill="none" stroke="#111111" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+                  {coords.map((c) => (
+                    <g key={c.key}>
+                      <circle cx={c.x} cy={c.y} r="4.5" fill="#FACC15" stroke="#111111" strokeWidth="2" />
+                    </g>
+                  ))}
+                </svg>
+                <div className="mt-1 grid grid-cols-6 text-center">
+                  {coords.map((c) => (
+                    <div key={c.key}>
+                      <p className="truncate text-[10px] font-bold tabular-nums text-[#111111]">
+                        {formatShortMoney(c.value, currency, hideBalances, language)}
+                      </p>
+                      <p className="text-[11px] font-semibold text-[#666666]">{c.label}</p>
+                    </div>
+                  ))}
+                </div>
+              </>
+            );
+          })()}
+        </div>
+      </section>
     </div>
   );
 }

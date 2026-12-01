@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   ArrowDown,
   ArrowLeft,
+  ArrowLeftRight,
   ArrowUp,
   Camera,
   Check,
@@ -15,6 +16,7 @@ import type {
   AppLanguage,
   PentyCategory,
   PentyTransaction,
+  PentyUser,
   PentyWallet,
   TransactionType,
 } from '../types/penty';
@@ -34,6 +36,7 @@ interface AddTransactionFlowProps {
   onClose: () => void;
   language: AppLanguage;
   currency: AppCurrency;
+  user?: PentyUser | null;
   categories: PentyCategory[];
   wallets: PentyWallet[];
   transactions: PentyTransaction[];
@@ -42,6 +45,8 @@ interface AddTransactionFlowProps {
     amount: number;
     categoryId: string;
     walletId?: string;
+    toWalletId?: string;
+    member?: string;
     receiptImage?: string;
     note: string;
     date: string;
@@ -51,11 +56,48 @@ interface AddTransactionFlowProps {
 
 type FlowStep = 1 | 2 | 3 | 4;
 
+function evaluateExpression(expr: string): number {
+  const sanitized = expr.replace(/×/g, '*').replace(/÷/g, '/').replace(/[^0-9+\-*/.]/g, '');
+  if (!sanitized) return 0;
+  const clean = sanitized.replace(/[+\-*/.]+$/, '');
+  if (!clean) return 0;
+  const tokens = clean.match(/(\d+(?:\.\d+)?|[+\-*/])/g);
+  if (!tokens || tokens.length === 0) return 0;
+  const stack: (number | string)[] = [];
+  let i = 0;
+  while (i < tokens.length) {
+    const tok = tokens[i];
+    if ((tok === '*' || tok === '/') && stack.length > 0 && i + 1 < tokens.length) {
+      const prev = Number(stack.pop());
+      const next = Number(tokens[i + 1]);
+      if (tok === '*') stack.push(prev * next);
+      else stack.push(next === 0 ? 0 : prev / next);
+      i += 2;
+    } else if (tok === '+' || tok === '-') {
+      stack.push(tok);
+      i += 1;
+    } else {
+      stack.push(Number(tok));
+      i += 1;
+    }
+  }
+  let result = Number(stack[0] ?? 0);
+  for (let j = 1; j < stack.length; j += 2) {
+    const op = stack[j];
+    const rhs = Number(stack[j + 1] ?? 0);
+    if (op === '+') result += rhs;
+    else if (op === '-') result -= rhs;
+  }
+  if (!Number.isFinite(result)) return 0;
+  return Math.max(0, Math.round(result));
+}
+
 export function AddTransactionFlow({
   open,
   onClose,
   language,
   currency,
+  user,
   categories,
   wallets,
   transactions,
@@ -66,9 +108,11 @@ export function AddTransactionFlow({
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [step, setStep] = useState<FlowStep>(1);
   const [type, setType] = useState<TransactionType>('expense');
-  const [rawAmount, setRawAmount] = useState('');
+  const [expr, setExpr] = useState('');
   const [categoryId, setCategoryId] = useState('food');
   const [walletId, setWalletId] = useState(wallets[0]?.id ?? 'cash');
+  const [toWalletId, setToWalletId] = useState(wallets[1]?.id ?? wallets[0]?.id ?? 'cash');
+  const [member, setMember] = useState('');
   const [receiptImage, setReceiptImage] = useState<string | undefined>(undefined);
   const [date, setDate] = useState(getTodayISO);
   const [note, setNote] = useState('');
@@ -81,9 +125,11 @@ export function AddTransactionFlow({
   const resetForm = () => {
     setStep(1);
     setType('expense');
-    setRawAmount('');
+    setExpr('');
     setCategoryId('food');
     setWalletId(wallets[0]?.id ?? 'cash');
+    setToWalletId(wallets[1]?.id ?? wallets[0]?.id ?? 'cash');
+    setMember('');
     setReceiptImage(undefined);
     setDate(getTodayISO());
     setNote('');
@@ -113,7 +159,8 @@ export function AddTransactionFlow({
     return () => dialog.removeEventListener('close', handleClose);
   }, [onClose]);
 
-  const numericAmount = Number(rawAmount || '0');
+  const numericAmount = useMemo(() => evaluateExpression(expr), [expr]);
+  const hasOperator = /[+\-×÷*/]/.test(expr);
   const filteredCategories = useMemo(
     () => categories.filter((c) => c.type === type || c.type === 'both'),
     [categories, type]
@@ -142,20 +189,47 @@ export function AddTransactionFlow({
 
   const appendDigit = (d: string) => {
     setError('');
-    setRawAmount((prev) => {
-      if (prev.length >= 10) return prev;
+    setExpr((prev) => {
+      if (prev.length >= 24) return prev;
       return prev === '0' ? d : prev + d;
     });
   };
 
+  const appendOperator = (op: '+' | '-' | '×' | '÷') => {
+    setError('');
+    setExpr((prev) => {
+      if (!prev) return '';
+      if (/[+\-×÷]$/.test(prev)) {
+        return prev.slice(0, -1) + op;
+      }
+      return prev + op;
+    });
+  };
+
+  const applyEquals = () => {
+    setError('');
+    const result = evaluateExpression(expr);
+    setExpr(result > 0 ? String(result) : '');
+  };
+
   const addQuick = (val: number) => {
     setError('');
-    setRawAmount(String(numericAmount + val));
+    setExpr(String(numericAmount + val));
   };
 
   const handleStep1Next = () => {
-    if (numericAmount <= 0) {
+    const finalAmt = evaluateExpression(expr);
+    if (finalAmt <= 0) {
       setError(t.errAmountZero);
+      return;
+    }
+    setExpr(String(finalAmt));
+    if (type === 'transfer') {
+      if (wallets.length >= 2 && walletId === toWalletId) {
+        const other = wallets.find((w) => w.id !== walletId);
+        if (other) setToWalletId(other.id);
+      }
+      setStep(2);
       return;
     }
     const isValidForType = filteredCategories.some((c) => c.id === categoryId);
@@ -181,12 +255,21 @@ export function AddTransactionFlow({
     onSave({
       type,
       amount: numericAmount,
-      categoryId,
+      categoryId: type === 'transfer' ? 'other' : categoryId,
       walletId,
+      toWalletId: type === 'transfer' ? toWalletId : undefined,
+      member: member.trim() || undefined,
       receiptImage,
-      note: note.trim(),
+      note:
+        note.trim() ||
+        (type === 'transfer'
+          ? `${getWalletName(wallets.find((w) => w.id === walletId), language)} → ${getWalletName(
+              wallets.find((w) => w.id === toWalletId),
+              language
+            )}`
+          : ''),
       date,
-      repeatMonthly,
+      repeatMonthly: type === 'transfer' ? false : repeatMonthly,
     });
     setStep(4);
   };
@@ -233,34 +316,49 @@ export function AddTransactionFlow({
             </h1>
             <p className="mt-1 text-sm text-[#666666]">{t.enterAmountSub}</p>
 
-            {/* Expense / Income Toggle */}
-            <div className="mt-5 grid grid-cols-2 gap-1.5 rounded-full bg-[#F7F7F5] p-1">
+            {/* Expense / Income / Transfer Toggle */}
+            <div className="mt-4 grid grid-cols-3 gap-1 rounded-full bg-[#F7F7F5] p-1">
               <button
                 type="button"
                 onClick={() => setType('expense')}
-                className={`flex min-h-11 items-center justify-center gap-1.5 rounded-full text-sm font-semibold transition-colors ${
+                className={`flex min-h-10 items-center justify-center gap-1 rounded-full text-xs font-semibold transition-colors ${
                   type === 'expense' ? 'bg-[#111111] text-white' : 'text-[#666666]'
                 }`}
               >
-                <ArrowUp className="h-4 w-4" aria-hidden="true" />
+                <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
                 {t.expenses}
               </button>
               <button
                 type="button"
                 onClick={() => setType('income')}
-                className={`flex min-h-11 items-center justify-center gap-1.5 rounded-full text-sm font-semibold transition-colors ${
+                className={`flex min-h-10 items-center justify-center gap-1 rounded-full text-xs font-semibold transition-colors ${
                   type === 'income' ? 'bg-[#111111] text-white' : 'text-[#666666]'
                 }`}
               >
-                <ArrowDown className="h-4 w-4" aria-hidden="true" />
+                <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
                 {t.income}
+              </button>
+              <button
+                type="button"
+                onClick={() => setType('transfer')}
+                className={`flex min-h-10 items-center justify-center gap-1 rounded-full text-xs font-semibold transition-colors ${
+                  type === 'transfer' ? 'bg-[#FACC15] text-[#111111]' : 'text-[#666666]'
+                }`}
+              >
+                <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden="true" />
+                Transfer
               </button>
             </div>
 
-            {/* Huge Underlined Amount Display */}
-            <div className="mt-7 text-center">
+            {/* Huge Underlined Amount Display + Calculator Expression */}
+            <div className="mt-5 text-center">
+              {hasOperator && (
+                <p className="mb-1 text-xs font-semibold tracking-wide text-[#666666] tabular-nums">
+                  {expr} =
+                </p>
+              )}
               <div
-                className={`inline-block border-b-2 pb-2 text-4xl font-bold tracking-tight tabular-nums ${
+                className={`inline-block border-b-2 pb-2 text-3xl font-bold tracking-tight tabular-nums sm:text-4xl ${
                   error ? 'border-[#C4271B] text-[#C4271B]' : 'border-[#111111] text-[#111111]'
                 }`}
               >
@@ -270,69 +368,217 @@ export function AddTransactionFlow({
             </div>
 
             {/* Quick Add Chips */}
-            <div className="mt-5 flex justify-center gap-2">
+            <div className="mt-4 flex justify-center gap-2">
               {quickChips.map((val) => (
                 <button
                   key={val}
                   type="button"
                   onClick={() => addQuick(val)}
-                  className="rounded-full border border-[#E5E5E0] bg-[#F7F7F5] px-4 py-2 text-xs font-semibold text-[#404040] hover:border-[#111111] hover:bg-[#FEF9C3] hover:text-[#111111]"
+                  className="rounded-full border border-[#E5E5E0] bg-[#F7F7F5] px-3.5 py-1.5 text-xs font-semibold text-[#404040] hover:border-[#111111] hover:bg-[#FEF9C3] hover:text-[#111111]"
                 >
                   +{new Intl.NumberFormat(numLocale).format(val)}
                 </button>
               ))}
             </div>
 
-            {/* Continue + Custom Keypad */}
-            <div className="mt-auto space-y-4 pt-4">
+            {/* Continue + Built-in Calculator Keypad (+ - × ÷ =) */}
+            <div className="mt-auto space-y-3 pt-3">
               <button
                 type="button"
                 onClick={handleStep1Next}
-                className="min-h-13 w-full rounded-full bg-[#111111] text-base font-semibold text-white hover:bg-[#222222]"
+                className="min-h-12 w-full rounded-full bg-[#111111] text-base font-semibold text-white hover:bg-[#222222]"
               >
                 {t.continueBtn}
               </button>
 
-              <div className="grid grid-cols-3 gap-2">
-                {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((d) => (
+              <div className="grid grid-cols-4 gap-2">
+                {['7', '8', '9'].map((d) => (
                   <button
                     key={d}
                     type="button"
                     onClick={() => appendDigit(d)}
-                    className="flex h-12 items-center justify-center rounded-2xl bg-[#F7F7F5] text-xl font-semibold text-[#111111] active:bg-[#FEF9C3]"
+                    className="flex h-11 items-center justify-center rounded-2xl bg-[#F7F7F5] text-lg font-semibold text-[#111111] active:bg-[#FEF9C3]"
                   >
                     {d}
                   </button>
                 ))}
                 <button
                   type="button"
+                  onClick={() => appendOperator('÷')}
+                  className="flex h-11 items-center justify-center rounded-2xl bg-[#FEF9C3] text-lg font-bold text-[#111111] active:bg-[#FACC15]"
+                >
+                  ÷
+                </button>
+
+                {['4', '5', '6'].map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => appendDigit(d)}
+                    className="flex h-11 items-center justify-center rounded-2xl bg-[#F7F7F5] text-lg font-semibold text-[#111111] active:bg-[#FEF9C3]"
+                  >
+                    {d}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => appendOperator('×')}
+                  className="flex h-11 items-center justify-center rounded-2xl bg-[#FEF9C3] text-lg font-bold text-[#111111] active:bg-[#FACC15]"
+                >
+                  ×
+                </button>
+
+                {['1', '2', '3'].map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => appendDigit(d)}
+                    className="flex h-11 items-center justify-center rounded-2xl bg-[#F7F7F5] text-lg font-semibold text-[#111111] active:bg-[#FEF9C3]"
+                  >
+                    {d}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => appendOperator('-')}
+                  className="flex h-11 items-center justify-center rounded-2xl bg-[#FEF9C3] text-lg font-bold text-[#111111] active:bg-[#FACC15]"
+                >
+                  -
+                </button>
+
+                <button
+                  type="button"
                   onClick={() => appendDigit(currency === 'IDR' || currency === 'AMD' || currency === 'JPY' ? '000' : '00')}
-                  className="flex h-12 items-center justify-center rounded-2xl bg-[#F7F7F5] text-base font-semibold text-[#666666]"
+                  className="flex h-11 items-center justify-center rounded-2xl bg-[#F7F7F5] text-sm font-semibold text-[#666666]"
                 >
                   {currency === 'IDR' || currency === 'AMD' || currency === 'JPY' ? '000' : '00'}
                 </button>
                 <button
                   type="button"
                   onClick={() => appendDigit('0')}
-                  className="flex h-12 items-center justify-center rounded-2xl bg-[#F7F7F5] text-xl font-semibold text-[#111111] active:bg-[#FEF9C3]"
+                  className="flex h-11 items-center justify-center rounded-2xl bg-[#F7F7F5] text-lg font-semibold text-[#111111] active:bg-[#FEF9C3]"
                 >
                   0
                 </button>
                 <button
                   type="button"
-                  onClick={() => setRawAmount((p) => p.slice(0, -1))}
+                  onClick={() => setExpr((p) => p.slice(0, -1))}
                   aria-label={t.deleteAria}
-                  className="flex h-12 items-center justify-center rounded-2xl bg-[#F7F7F5] text-[#111111] active:bg-[#FEF3F2]"
+                  className="flex h-11 items-center justify-center rounded-2xl bg-[#F7F7F5] text-[#111111] active:bg-[#FEF3F2]"
                 >
                   <Delete className="h-5 w-5" aria-hidden="true" />
                 </button>
+                <button
+                  type="button"
+                  onClick={() => (hasOperator ? applyEquals() : appendOperator('+'))}
+                  className="flex h-11 items-center justify-center rounded-2xl bg-[#FACC15] text-lg font-bold text-[#111111] active:bg-[#EAB308]"
+                >
+                  {hasOperator ? '=' : '+'}
+                </button>
               </div>
+              {hasOperator && (
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => appendOperator('+')}
+                    className="text-xs font-semibold text-[#666666] hover:text-[#111111]"
+                  >
+                    + {isId ? 'Tambah operasi' : 'Add operator'}
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         )}
 
-        {/* STEP 2: CHOOSE CATEGORY */}
-        {step === 2 && (
+        {/* STEP 2: CHOOSE CATEGORY OR TRANSFER WALLETS */}
+        {step === 2 && type === 'transfer' && (
+          <div className="flex flex-1 flex-col overflow-hidden">
+            <h1 id="add-tx-title" className="text-2xl font-bold text-[#111111]">
+              {isId ? 'Transfer Antar-Dompet' : 'Inter-Wallet Transfer'}
+            </h1>
+            <p className="mt-1 text-sm text-[#666666]">
+              {isId
+                ? 'Pindahkan dana antar dompet tanpa memengaruhi total pengeluaran'
+                : 'Move funds between wallets without affecting expense totals'}
+            </p>
+
+            <div className="mt-5 flex-1 space-y-5 overflow-y-auto pb-4">
+              <div>
+                <p className="mb-2 text-xs font-bold uppercase tracking-wider text-[#666666]">
+                  {isId ? 'Dari Dompet' : 'From Wallet'}
+                </p>
+                <div className="space-y-2">
+                  {wallets.map((w) => {
+                    const selected = walletId === w.id;
+                    return (
+                      <button
+                        key={w.id}
+                        type="button"
+                        onClick={() => setWalletId(w.id)}
+                        className={`flex w-full items-center justify-between rounded-2xl border p-3.5 text-left ${
+                          selected ? 'border-[#111111] bg-[#FEF9C3]/50' : 'border-[#E5E5E0] bg-white'
+                        }`}
+                      >
+                        <div className="flex items-center gap-3">
+                          <span className="h-3.5 w-3.5 rounded-full" style={{ backgroundColor: w.color }} />
+                          <span className="text-sm font-semibold text-[#111111]">
+                            {getWalletName(w, language)}
+                          </span>
+                        </div>
+                        {selected && <Check className="h-4 w-4 text-[#111111]" aria-hidden="true" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <p className="mb-2 text-xs font-bold uppercase tracking-wider text-[#666666]">
+                  {isId ? 'Ke Dompet Tujuan' : 'To Wallet'}
+                </p>
+                <div className="space-y-2">
+                  {wallets.map((w) => {
+                    const selected = toWalletId === w.id;
+                    const disabled = walletId === w.id && wallets.length > 1;
+                    return (
+                      <button
+                        key={w.id}
+                        type="button"
+                        disabled={disabled}
+                        onClick={() => setToWalletId(w.id)}
+                        className={`flex w-full items-center justify-between rounded-2xl border p-3.5 text-left disabled:opacity-40 ${
+                          selected ? 'border-[#111111] bg-[#FEF9C3]/50' : 'border-[#E5E5E0] bg-white'
+                        }`}
+                      >
+                        <div className="flex items-center gap-3">
+                          <span className="h-3.5 w-3.5 rounded-full" style={{ backgroundColor: w.color }} />
+                          <span className="text-sm font-semibold text-[#111111]">
+                            {getWalletName(w, language)}
+                          </span>
+                        </div>
+                        {selected && <Check className="h-4 w-4 text-[#111111]" aria-hidden="true" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            <div className="pt-3">
+              <button
+                type="button"
+                disabled={wallets.length < 2 || walletId === toWalletId}
+                onClick={() => setStep(3)}
+                className="min-h-13 w-full rounded-full bg-[#111111] text-base font-semibold text-white hover:bg-[#222222] disabled:opacity-40"
+              >
+                {t.continueBtn}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {step === 2 && type !== 'transfer' && (
           <div className="flex flex-1 flex-col overflow-hidden">
             <h1 id="add-tx-title" className="text-2xl font-bold text-[#111111]">
               {t.chooseCategoryTitle}
@@ -402,7 +648,7 @@ export function AddTransactionFlow({
                 <div>
                   <p className="text-xs text-[#666666]">{t.amountLabel}</p>
                   <p className="mt-0.5 text-lg font-bold tabular-nums text-[#111111]">
-                    {type === 'expense' ? '-' : '+'}
+                    {type === 'expense' ? '-' : type === 'income' ? '+' : '⇄ '}
                     {formatMoney(numericAmount, currency, false, language)}
                   </p>
                 </div>
@@ -415,41 +661,80 @@ export function AddTransactionFlow({
                 </button>
               </div>
 
-              {/* Category summary */}
+              {/* Category OR Transfer Route summary */}
               <button
                 type="button"
                 onClick={() => setStep(2)}
                 className="flex w-full items-center justify-between rounded-2xl border border-[#E5E5E0] bg-white px-4 py-3.5 text-left"
               >
                 <span className="text-xs font-medium text-[#666666]">
-                  {t.categoryLabel}
+                  {type === 'transfer' ? (isId ? 'Rute Transfer' : 'Transfer Route') : t.categoryLabel}
                 </span>
                 <span className="text-sm font-semibold text-[#111111]">
-                  {getCategoryName(selectedCategory, language)} &rsaquo;
+                  {type === 'transfer'
+                    ? `${getWalletName(wallets.find((w) => w.id === walletId), language)} → ${getWalletName(
+                        wallets.find((w) => w.id === toWalletId),
+                        language
+                      )}`
+                    : getCategoryName(selectedCategory, language)}{' '}
+                  &rsaquo;
                 </span>
               </button>
 
-              {/* Wallet Selector */}
+              {/* Wallet Selector (only for expense/income, since transfer already picked both) */}
+              {type !== 'transfer' && (
+                <div>
+                  <p className="mb-1.5 text-xs font-semibold text-[#666666]">
+                    {isId ? 'Dompet / Sumber Dana' : 'Wallet'}
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {wallets.map((w) => (
+                      <button
+                        key={w.id}
+                        type="button"
+                        onClick={() => setWalletId(w.id)}
+                        className={`inline-flex min-h-9 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition-colors ${
+                          walletId === w.id
+                            ? 'bg-[#111111] text-white'
+                            : 'border border-[#E5E5E0] bg-[#F7F7F5] text-[#404040]'
+                        }`}
+                      >
+                        <span className="h-2 w-2 rounded-full" style={{ backgroundColor: w.color }} />
+                        {getWalletName(w, language)}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Member / Who Tag */}
               <div>
                 <p className="mb-1.5 text-xs font-semibold text-[#666666]">
-                  {isId ? 'Dompet / Sumber Dana' : 'Wallet'}
+                  {isId ? 'Anggota (opsional)' : 'Member (optional)'}
                 </p>
                 <div className="flex flex-wrap gap-2">
-                  {wallets.map((w) => (
-                    <button
-                      key={w.id}
-                      type="button"
-                      onClick={() => setWalletId(w.id)}
-                      className={`inline-flex min-h-9 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition-colors ${
-                        walletId === w.id
-                          ? 'bg-[#111111] text-white'
-                          : 'border border-[#E5E5E0] bg-[#F7F7F5] text-[#404040]'
-                      }`}
-                    >
-                      <span className="h-2 w-2 rounded-full" style={{ backgroundColor: w.color }} />
-                      {getWalletName(w, language)}
-                    </button>
-                  ))}
+                  {[
+                    isId ? 'Saya' : 'Me',
+                    isId ? 'Pasangan' : 'Partner',
+                    isId ? 'Anak' : 'Kids',
+                    ...(user?.joinedFamilyCode ? [`@${user.joinedFamilyCode.replace(/^@+/, '')}`] : []),
+                  ].map((m) => {
+                    const active = member === m;
+                    return (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => setMember(active ? '' : m)}
+                        className={`min-h-8 rounded-full px-3 text-xs font-semibold transition-colors ${
+                          active
+                            ? 'bg-[#FACC15] text-[#111111]'
+                            : 'border border-[#E5E5E0] bg-[#F7F7F5] text-[#404040]'
+                        }`}
+                      >
+                        {m}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
@@ -564,22 +849,44 @@ export function AddTransactionFlow({
               {t.txSavedTitle}
             </h1>
             <p className="mt-1.5 text-sm text-[#666666]">
-              {formatMoney(numericAmount, currency, false, language)} {t.addedToWord}{' '}
-              {getCategoryName(selectedCategory, language)}.
+              {type === 'transfer'
+                ? `${formatMoney(numericAmount, currency, false, language)} · ${getWalletName(
+                    wallets.find((w) => w.id === walletId),
+                    language
+                  )} → ${getWalletName(wallets.find((w) => w.id === toWalletId), language)}`
+                : `${formatMoney(numericAmount, currency, false, language)} ${t.addedToWord} ${getCategoryName(
+                    selectedCategory,
+                    language
+                  )}.`}
             </p>
 
             <div className="mt-6 divide-y divide-[#E5E5E0] rounded-2xl border border-[#E5E5E0] bg-white text-left text-sm">
               <div className="flex justify-between px-4 py-3">
                 <span className="text-[#666666]">{t.amountLabel}</span>
                 <span className="font-bold tabular-nums">
-                  {type === 'expense' ? '-' : '+'}
+                  {type === 'expense' ? '-' : type === 'income' ? '+' : '⇄ '}
                   {formatMoney(numericAmount, currency, false, language)}
                 </span>
               </div>
               <div className="flex justify-between px-4 py-3">
-                <span className="text-[#666666]">{t.categoryLabel}</span>
-                <span className="font-semibold">{getCategoryName(selectedCategory, language)}</span>
+                <span className="text-[#666666]">
+                  {type === 'transfer' ? (isId ? 'Rute' : 'Route') : t.categoryLabel}
+                </span>
+                <span className="font-semibold">
+                  {type === 'transfer'
+                    ? `${getWalletName(wallets.find((w) => w.id === walletId), language)} → ${getWalletName(
+                        wallets.find((w) => w.id === toWalletId),
+                        language
+                      )}`
+                    : getCategoryName(selectedCategory, language)}
+                </span>
               </div>
+              {member && (
+                <div className="flex justify-between px-4 py-3">
+                  <span className="text-[#666666]">{isId ? 'Anggota' : 'Member'}</span>
+                  <span className="font-semibold">{member}</span>
+                </div>
+              )}
               {note && (
                 <div className="flex justify-between px-4 py-3">
                   <span className="text-[#666666]">{t.noteLabel}</span>

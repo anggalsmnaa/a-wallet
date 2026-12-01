@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "998466318748",
+    "project_id": "tallyo-finance-2026-ed910",
+    "storage_bucket": "tallyo-finance-2026-ed910.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:998466318748:android:c689cc037b9d06af879859",
+        "android_client_info": {
+          "package_name": "com.tallyo.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDedcysdTZ_vqvIVw2At0RfIN5W_9pnF6Y"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -1,4 +1,4 @@
-package com.awallet.app;
+package com.tallyo.app;
 
 import com.getcapacitor.BridgeActivity;
 

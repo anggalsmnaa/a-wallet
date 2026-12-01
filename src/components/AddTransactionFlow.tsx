@@ -22,7 +22,7 @@ import {
   getQuickAddChips,
   useT,
 } from '../i18n/translations';
-import { getTodayISO, getMonthKey } from '../utils/format';
+import { formatFullDate, getTodayISO, getMonthKey } from '../utils/format';
 import { CategoryIcon } from './CategoryIcon';
 
 interface AddTransactionFlowProps {
@@ -101,7 +101,15 @@ export function AddTransactionFlow({
   }, [onClose]);
 
   const numericAmount = Number(rawAmount || '0');
-  const selectedCategory = categories.find((c) => c.id === categoryId) ?? categories[0];
+  const filteredCategories = useMemo(
+    () => categories.filter((c) => c.type === type || c.type === 'both'),
+    [categories, type]
+  );
+  const selectedCategory =
+    filteredCategories.find((c) => c.id === categoryId) ??
+    categories.find((c) => c.id === categoryId) ??
+    filteredCategories[0] ??
+    categories[0];
 
   const budgetWarning = useMemo(() => {
     if (type !== 'expense' || !selectedCategory?.monthlyBudget) return null;
@@ -137,10 +145,9 @@ export function AddTransactionFlow({
       setError(t.errAmountZero);
       return;
     }
-    if (type === 'income') {
-      setCategoryId('income');
-    } else if (categoryId === 'income') {
-      setCategoryId('food');
+    const isValidForType = filteredCategories.some((c) => c.id === categoryId);
+    if (!isValidForType) {
+      setCategoryId(type === 'income' ? 'income' : 'food');
     }
     setStep(2);
   };
@@ -272,10 +279,10 @@ export function AddTransactionFlow({
                 ))}
                 <button
                   type="button"
-                  onClick={() => appendDigit(currency === 'IDR' ? '000' : '00')}
+                  onClick={() => appendDigit(currency === 'IDR' || currency === 'AMD' || currency === 'JPY' ? '000' : '00')}
                   className="flex h-12 items-center justify-center rounded-2xl bg-[#F7F7F5] text-base font-semibold text-[#666666]"
                 >
-                  {currency === 'IDR' ? '000' : '00'}
+                  {currency === 'IDR' || currency === 'AMD' || currency === 'JPY' ? '000' : '00'}
                 </button>
                 <button
                   type="button"
@@ -306,7 +313,7 @@ export function AddTransactionFlow({
             <p className="mt-1 text-sm text-[#666666]">{t.chooseCategorySub}</p>
 
             <div className="mt-5 flex-1 space-y-2 overflow-y-auto pb-4">
-              {categories.map((cat) => {
+              {filteredCategories.map((cat) => {
                 const selected = categoryId === cat.id;
                 return (
                   <button
@@ -397,9 +404,14 @@ export function AddTransactionFlow({
 
               {/* Date */}
               <div>
-                <label htmlFor="penty-date" className="mb-1.5 block text-xs font-semibold text-[#666666]">
-                  {t.dateLabel}
-                </label>
+                <div className="mb-1.5 flex items-center justify-between">
+                  <label htmlFor="penty-date" className="text-xs font-semibold text-[#666666]">
+                    {t.dateLabel}
+                  </label>
+                  <span className="text-xs font-semibold text-[#111111]">
+                    {formatFullDate(date, language)}
+                  </span>
+                </div>
                 <input
                   id="penty-date"
                   type="date"
@@ -489,7 +501,7 @@ export function AddTransactionFlow({
               )}
               <div className="flex justify-between px-4 py-3">
                 <span className="text-[#666666]">{t.dateLabel}</span>
-                <span className="font-semibold">{date}</span>
+                <span className="font-semibold">{formatFullDate(date, language)}</span>
               </div>
             </div>
 

@@ -21,6 +21,7 @@ import {
   LOCALE_MAP,
   useT,
 } from '../i18n/translations';
+import { formatFullDate } from '../utils/format';
 
 interface GoalsScreenProps {
   language: AppLanguage;
@@ -374,7 +375,7 @@ export function GoalsScreen({
               : { label: t.activeGoalBadge, cls: 'bg-[#F7F7F5] text-[#404040]' };
 
     return (
-      <div className="space-y-5 pb-4">
+      <div className="mx-auto max-w-2xl space-y-5 pb-4">
         <div className="flex items-center justify-between pt-2">
           <button
             type="button"
@@ -545,7 +546,7 @@ export function GoalsScreen({
                   >
                     <div>
                       <p className="text-sm font-semibold text-[#111111]">{d.note}</p>
-                      <p className="text-xs text-[#666666]">{d.date}</p>
+                      <p className="text-xs text-[#666666]">{formatFullDate(d.date, language)}</p>
                     </div>
                     <span
                       className={`font-bold tabular-nums ${
@@ -564,7 +565,7 @@ export function GoalsScreen({
 
         {/* Add Money Bottom Sheet */}
         {depositOpen && (
-          <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-4">
+          <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-4 pb-24 sm:items-center sm:pb-4">
             <form onSubmit={handleDepositSubmit} className="w-full max-w-lg space-y-4 rounded-3xl bg-white p-5">
               <div className="flex items-center justify-between">
                 <h2 className="text-lg font-bold">{t.addMoney}</h2>
@@ -605,7 +606,7 @@ export function GoalsScreen({
 
         {/* Withdraw Money Bottom Sheet */}
         {withdrawOpen && (
-          <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-4">
+          <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-4 pb-24 sm:items-center sm:pb-4">
             <form onSubmit={handleWithdrawSubmit} className="w-full max-w-lg space-y-4 rounded-3xl bg-white p-5">
               <div className="flex items-center justify-between">
                 <h2 className="text-lg font-bold">{t.withdrawMoney}</h2>
@@ -657,7 +658,7 @@ export function GoalsScreen({
 
         {/* Edit Goal Modal */}
         {editGoalOpen && (
-          <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-4">
+          <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-4 pb-24 sm:items-center sm:pb-4">
             <form onSubmit={handleEditSubmit} className="w-full max-w-lg space-y-3.5 rounded-3xl bg-white p-5">
               <div className="flex items-center justify-between">
                 <h2 className="text-lg font-bold">{t.editGoalTitle}</h2>
@@ -789,6 +790,7 @@ export function GoalsScreen({
       ) : (
         <div className="space-y-3">
           <h2 className="text-sm font-bold text-[#111111]">{t.activeGoals}</h2>
+          <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
           {goals.map((g) => {
             const sched = computeGoalSchedule(g);
             return (
@@ -834,12 +836,13 @@ export function GoalsScreen({
               </button>
             );
           })}
+          </div>
         </div>
       )}
 
       {/* Create Goal Modal */}
       {createOpen && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-4">
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-4 pb-24 sm:items-center sm:pb-4">
           <form onSubmit={handleCreateSubmit} className="w-full max-w-lg space-y-3.5 rounded-3xl bg-white p-5">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-bold">{t.createNewGoalTitle}</h2>

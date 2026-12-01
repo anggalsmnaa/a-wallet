@@ -14,7 +14,7 @@ import {
   getNumberLocale,
   useT,
 } from '../i18n/translations';
-import { formatDateLabel, getMonthKey, getTodayISO } from '../utils/format';
+import { formatDateLabel, formatFullDate, getMonthKey, getTodayISO } from '../utils/format';
 import { CategoryIcon } from '../components/CategoryIcon';
 
 interface HistoryScreenProps {
@@ -264,7 +264,7 @@ export function HistoryScreen({
             }}
             className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-[#FEF9C3] px-3.5 text-xs font-semibold text-[#111111]"
           >
-            {dateFrom || '…'} → {dateTo || '…'}
+            {dateFrom ? formatFullDate(dateFrom, language) : '…'} → {dateTo ? formatFullDate(dateTo, language) : '…'}
             <X className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
         )}
@@ -368,8 +368,8 @@ export function HistoryScreen({
 
       {/* Real Filter Modal (Category + Date Range) */}
       {filterOpen && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-4 sm:items-center">
-          <div className="w-full max-w-lg space-y-4 rounded-3xl bg-white p-5">
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-4 pb-24 sm:items-center sm:pb-4">
+          <div className="max-h-[80dvh] w-full max-w-lg space-y-4 overflow-y-auto rounded-3xl bg-white p-5">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-bold text-[#111111]">{t.filterTitle}</h2>
               <button
@@ -491,8 +491,8 @@ export function HistoryScreen({
 
       {/* Transaction Detail & Edit Sheet */}
       {selectedTx && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-4">
-          <div className="w-full max-w-lg rounded-3xl bg-white p-5">
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-4 pb-24 sm:items-center sm:pb-4">
+          <div className="max-h-[80dvh] w-full max-w-lg overflow-y-auto rounded-3xl bg-white p-5">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-bold text-[#111111]">
                 {editingTx ? t.editTxTitle : t.txDetailsTitle}
@@ -560,17 +560,26 @@ export function HistoryScreen({
                       onChange={(e) => setEditCategoryId(e.target.value)}
                       className="min-h-11 w-full rounded-xl border border-[#E5E5E0] bg-[#F7F7F5] px-3 text-xs font-semibold outline-none focus-visible:border-[#111111]"
                     >
-                      {categories.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {getCategoryName(c, language)}
-                        </option>
-                      ))}
+                      {categories
+                        .filter((c) => c.type === editType || c.type === 'both')
+                        .map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {getCategoryName(c, language)}
+                          </option>
+                        ))}
                     </select>
                   </div>
                   <div>
-                    <label htmlFor="edit-tx-date" className="mb-1 block text-xs font-semibold text-[#666666]">
-                      {t.dateLabel}
-                    </label>
+                    <div className="mb-1 flex items-center justify-between gap-1">
+                      <label htmlFor="edit-tx-date" className="text-xs font-semibold text-[#666666]">
+                        {t.dateLabel}
+                      </label>
+                      {editDate && (
+                        <span className="truncate text-[10px] font-semibold text-[#111111]">
+                          {formatFullDate(editDate, language)}
+                        </span>
+                      )}
+                    </div>
                     <input
                       id="edit-tx-date"
                       type="date"
@@ -639,7 +648,9 @@ export function HistoryScreen({
                   </div>
                   <div className="flex justify-between px-4 py-3">
                     <span className="text-[#666666]">{t.dateLabel}</span>
-                    <span className="font-semibold">{selectedTx.date} · {selectedTx.time}</span>
+                    <span className="font-semibold">
+                      {formatFullDate(selectedTx.date, language)} · {selectedTx.time}
+                    </span>
                   </div>
                   <div className="flex justify-between px-4 py-3">
                     <span className="text-[#666666]">{t.repeatLabel}</span>

@@ -162,8 +162,11 @@ export function HomeScreen({
         </button>
       </header>
 
-      {/* Total Balance Hero Card (Penty Signature #111111 + Gold Curve Accent) */}
-      <section className="relative overflow-hidden rounded-3xl bg-[#111111] p-5 text-white">
+      {/* Responsive 2-column Dashboard Grid on Desktop */}
+      <div className="space-y-5 lg:grid lg:grid-cols-12 lg:items-start lg:gap-6 lg:space-y-0">
+        <div className="space-y-5 lg:col-span-7">
+          {/* Total Balance Hero Card (Tallyo Signature #111111 + Yellow Curve Accent) */}
+          <section className="relative overflow-hidden rounded-3xl bg-[#111111] p-5 text-white">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full bg-[#222222]"
@@ -257,7 +260,9 @@ export function HomeScreen({
           <span className="text-xs font-semibold text-[#404040]">{t.more}</span>
         </button>
       </section>
+        </div>
 
+        <div className="space-y-5 lg:col-span-5">
       {/* Monthly Budget Card */}
       {monthlyBudget > 0 ? (
         <section className="rounded-2xl border border-[#E5E5E0] bg-white p-4">
@@ -365,6 +370,8 @@ export function HomeScreen({
           </button>
         </section>
       )}
+        </div>
+      </div>
 
       {/* Notifications Drawer/Modal */}
       <NotificationsModal
@@ -382,7 +389,7 @@ export function HomeScreen({
 
       {/* Monthly Budget Detail & Editor Modal */}
       {budgetModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-4 sm:items-center">
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-4 pb-24 sm:items-center sm:pb-4">
           <form onSubmit={handleSaveBudget} className="w-full max-w-lg space-y-4 rounded-3xl bg-white p-5">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-bold text-[#111111]">{t.editBudgetTitle}</h2>
@@ -421,7 +428,7 @@ export function HomeScreen({
 
       {/* More Actions ("Lainnya") Sheet with Safe Confirmation & Bulk Demo Delete */}
       {moreOpen && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-4 sm:items-center">
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-4 pb-24 sm:items-center sm:pb-4">
           <div className="w-full max-w-lg space-y-3 rounded-3xl bg-white p-5">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-bold text-[#111111]">{t.moreTitle}</h2>

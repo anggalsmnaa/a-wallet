@@ -25,7 +25,11 @@ export const PENTY_CATEGORIES: PentyCategory[] = [
   { id: 'transport', name: 'Transport', nameId: 'Transportasi', type: 'expense', icon: 'car', color: '#5C72AB', monthlyBudget: 600000 },
   { id: 'health', name: 'Health', nameId: 'Kesehatan', type: 'expense', icon: 'heart-pulse', color: '#FACC15', monthlyBudget: 500000 },
   { id: 'entertainment', name: 'Entertainment', nameId: 'Hiburan', type: 'expense', icon: 'film', color: '#8A5A83', monthlyBudget: 400000 },
-  { id: 'income', name: 'Income', nameId: 'Pemasukan / Gaji', type: 'income', icon: 'trending-up', color: '#111111' },
+  { id: 'income', name: 'Salary', nameId: 'Gaji', type: 'income', icon: 'briefcase', color: '#111111' },
+  { id: 'bonus', name: 'Bonus & Gift', nameId: 'Bonus & THR', type: 'income', icon: 'coins', color: '#EAB308' },
+  { id: 'freelance', name: 'Freelance & Side Hustle', nameId: 'Freelance / Usaha', type: 'income', icon: 'zap', color: '#2563EB' },
+  { id: 'investment', name: 'Investment & Dividends', nameId: 'Investasi & Dividen', type: 'income', icon: 'trending-up', color: '#7C3AED' },
+  { id: 'savings', name: 'Savings / Goal', nameId: 'Tabungan / Target', type: 'both', icon: 'coins', color: '#111111' },
   { id: 'other', name: 'Other', nameId: 'Lainnya', type: 'both', icon: 'package', color: '#666666' },
 ];
 
@@ -69,6 +73,19 @@ function loadState(): PentyState {
     if (transactions.length === 0 && currency !== 'IDR' && monthlyBudget === 5_000_000) {
       monthlyBudget = getDefaultMonthlyBudget(currency);
       categories = buildCategoriesForCurrency(currency);
+    } else {
+      // Ensure newly added default categories (bonus, freelance, investment, savings) exist for returning users
+      const defaults = buildCategoriesForCurrency(currency);
+      const existingIds = new Set(categories.map((c) => c.id));
+      const missing = defaults.filter((d) => !existingIds.has(d.id));
+      if (missing.length > 0) {
+        const otherIdx = categories.findIndex((c) => c.id === 'other');
+        if (otherIdx >= 0) {
+          categories = [...categories.slice(0, otherIdx), ...missing, ...categories.slice(otherIdx)];
+        } else {
+          categories = [...categories, ...missing];
+        }
+      }
     }
 
     return {
@@ -105,6 +122,8 @@ const DEMO_COPY: Record<
     depBonus: string;
     depRoutine: string;
     initialDeposit: string;
+    depositToGoalPrefix: string;
+    withdrawFromGoalPrefix: string;
   }
 > = {
   id: {
@@ -124,6 +143,8 @@ const DEMO_COPY: Record<
     depBonus: 'Bonus proyek',
     depRoutine: 'Sisihan rutin',
     initialDeposit: 'Setoran awal',
+    depositToGoalPrefix: 'Setor ke target',
+    withdrawFromGoalPrefix: 'Tarik dari target',
   },
   en: {
     salary: 'Monthly Salary',
@@ -142,6 +163,8 @@ const DEMO_COPY: Record<
     depBonus: 'Project bonus',
     depRoutine: 'Monthly transfer',
     initialDeposit: 'Initial deposit',
+    depositToGoalPrefix: 'Deposit to goal',
+    withdrawFromGoalPrefix: 'Withdraw from goal',
   },
   fr: {
     salary: 'Salaire mensuel',
@@ -160,6 +183,8 @@ const DEMO_COPY: Record<
     depBonus: 'Prime de projet',
     depRoutine: 'Virement mensuel',
     initialDeposit: 'Dépôt initial',
+    depositToGoalPrefix: 'Versement objectif',
+    withdrawFromGoalPrefix: 'Retrait objectif',
   },
   de: {
     salary: 'Monatsgehalt',
@@ -178,6 +203,8 @@ const DEMO_COPY: Record<
     depBonus: 'Projektbonus',
     depRoutine: 'Regelmäßige Sparrate',
     initialDeposit: 'Ersteinzahlung',
+    depositToGoalPrefix: 'Einzahlung Sparziel',
+    withdrawFromGoalPrefix: 'Abhebung Sparziel',
   },
   es: {
     salary: 'Salario mensual',
@@ -196,6 +223,8 @@ const DEMO_COPY: Record<
     depBonus: 'Bono de proyecto',
     depRoutine: 'Ahorro mensual',
     initialDeposit: 'Depósito inicial',
+    depositToGoalPrefix: 'Aporte a meta',
+    withdrawFromGoalPrefix: 'Retiro de meta',
   },
 };
 
@@ -335,6 +364,9 @@ export function usePentyStore() {
   }, []);
 
   const addGoal = useCallback((goal: Omit<PentyGoal, 'id' | 'deposits'>) => {
+    const today = getTodayISO();
+    const now = new Date();
+    const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
     setState((prev) => {
       const copy = DEMO_COPY[prev.language] ?? DEMO_COPY.en;
       const item: PentyGoal = {
@@ -342,52 +374,112 @@ export function usePentyStore() {
         id: `g-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         deposits:
           goal.savedAmount > 0
-            ? [{ id: `d-${Date.now()}`, amount: goal.savedAmount, note: copy.initialDeposit, date: getTodayISO() }]
+            ? [{ id: `d-${Date.now()}`, amount: goal.savedAmount, note: copy.initialDeposit, date: today }]
             : [],
       };
+      const linkedTx: PentyTransaction[] =
+        goal.savedAmount > 0
+          ? [
+              {
+                id: `tx-goal-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                type: 'expense',
+                amount: goal.savedAmount,
+                categoryId: 'savings',
+                note: `${copy.depositToGoalPrefix}: ${goal.name}`,
+                date: today,
+                time,
+                createdAt: Date.now(),
+              },
+            ]
+          : [];
       return {
         ...prev,
         goals: [item, ...prev.goals],
+        transactions: [...linkedTx, ...prev.transactions],
       };
     });
   }, []);
 
   const depositToGoal = useCallback((goalId: string, amount: number, note: string) => {
     const today = getTodayISO();
-    setState((prev) => ({
-      ...prev,
-      goals: prev.goals.map((g) => {
-        if (g.id !== goalId) return g;
-        return {
-          ...g,
-          savedAmount: g.savedAmount + amount,
-          deposits: [
-            { id: `d-${Date.now()}`, amount, note: note.trim() || 'Deposit', date: today },
-            ...g.deposits,
-          ],
-        };
-      }),
-    }));
+    const now = new Date();
+    const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    setState((prev) => {
+      const targetGoal = prev.goals.find((g) => g.id === goalId);
+      if (!targetGoal || amount <= 0) return prev;
+      const copy = DEMO_COPY[prev.language] ?? DEMO_COPY.en;
+      const trimmedNote = note.trim();
+      const txNote = trimmedNote
+        ? `${copy.depositToGoalPrefix}: ${targetGoal.name} (${trimmedNote})`
+        : `${copy.depositToGoalPrefix}: ${targetGoal.name}`;
+      const linkedTx: PentyTransaction = {
+        id: `tx-goal-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        type: 'expense',
+        amount,
+        categoryId: 'savings',
+        note: txNote,
+        date: today,
+        time,
+        createdAt: Date.now(),
+      };
+      return {
+        ...prev,
+        goals: prev.goals.map((g) => {
+          if (g.id !== goalId) return g;
+          return {
+            ...g,
+            savedAmount: g.savedAmount + amount,
+            deposits: [
+              { id: `d-${Date.now()}`, amount, note: trimmedNote || copy.depositToGoalPrefix, date: today },
+              ...g.deposits,
+            ],
+          };
+        }),
+        transactions: [linkedTx, ...prev.transactions],
+      };
+    });
   }, []);
 
   const withdrawFromGoal = useCallback((goalId: string, amount: number, note: string) => {
     const today = getTodayISO();
-    setState((prev) => ({
-      ...prev,
-      goals: prev.goals.map((g) => {
-        if (g.id !== goalId) return g;
-        const actual = Math.min(g.savedAmount, Math.max(0, amount));
-        if (actual <= 0) return g;
-        return {
-          ...g,
-          savedAmount: g.savedAmount - actual,
-          deposits: [
-            { id: `w-${Date.now()}`, amount: -actual, note: note.trim() || 'Withdrawal', date: today },
-            ...g.deposits,
-          ],
-        };
-      }),
-    }));
+    const now = new Date();
+    const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    setState((prev) => {
+      const targetGoal = prev.goals.find((g) => g.id === goalId);
+      if (!targetGoal) return prev;
+      const actual = Math.min(targetGoal.savedAmount, Math.max(0, amount));
+      if (actual <= 0) return prev;
+      const copy = DEMO_COPY[prev.language] ?? DEMO_COPY.en;
+      const trimmedNote = note.trim();
+      const txNote = trimmedNote
+        ? `${copy.withdrawFromGoalPrefix}: ${targetGoal.name} (${trimmedNote})`
+        : `${copy.withdrawFromGoalPrefix}: ${targetGoal.name}`;
+      const linkedTx: PentyTransaction = {
+        id: `tx-goal-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        type: 'income',
+        amount: actual,
+        categoryId: 'savings',
+        note: txNote,
+        date: today,
+        time,
+        createdAt: Date.now(),
+      };
+      return {
+        ...prev,
+        goals: prev.goals.map((g) => {
+          if (g.id !== goalId) return g;
+          return {
+            ...g,
+            savedAmount: g.savedAmount - actual,
+            deposits: [
+              { id: `w-${Date.now()}`, amount: -actual, note: trimmedNote || copy.withdrawFromGoalPrefix, date: today },
+              ...g.deposits,
+            ],
+          };
+        }),
+        transactions: [linkedTx, ...prev.transactions],
+      };
+    });
   }, []);
 
   const updateGoal = useCallback(
@@ -439,12 +531,15 @@ export function usePentyStore() {
       const copy = DEMO_COPY[prev.language] ?? DEMO_COPY.en;
       const isIdr = prev.currency === 'IDR';
       const isAmd = prev.currency === 'AMD';
+      const isJpy = prev.currency === 'JPY';
 
       const amt = isIdr
         ? { salary: 9500000, lunch: 85000, coffee: 32000, transport: 24000, shopping: 420000, bills: 650000, groceries: 1250000, entertainment: 185000, g1t: 10000000, g1d1: 2000000, g1d2: 4000000, g2t: 15000000, g2s: 5250000, g3t: 20000000, g3s: 4000000 }
         : isAmd
           ? { salary: 450000, lunch: 4500, coffee: 1800, transport: 1200, shopping: 22000, bills: 32000, groceries: 58000, entertainment: 9500, g1t: 600000, g1d1: 120000, g1d2: 240000, g2t: 800000, g2s: 280000, g3t: 1000000, g3s: 200000 }
-          : { salary: 3600, lunch: 18, coffee: 5, transport: 14, shopping: 115, bills: 165, groceries: 240, entertainment: 32, g1t: 2500, g1d1: 500, g1d2: 1000, g2t: 1800, g2s: 630, g3t: 5000, g3s: 1200 };
+          : isJpy
+            ? { salary: 350000, lunch: 1200, coffee: 550, transport: 800, shopping: 15000, bills: 24000, groceries: 38000, entertainment: 4500, g1t: 300000, g1d1: 60000, g1d2: 120000, g2t: 220000, g2s: 80000, g3t: 600000, g3s: 150000 }
+            : { salary: 3600, lunch: 18, coffee: 5, transport: 14, shopping: 115, bills: 165, groceries: 240, entertainment: 32, g1t: 2500, g1d1: 500, g1d2: 1000, g2t: 1800, g2s: 630, g3t: 5000, g3s: 1200 };
 
       const demoTx: PentyTransaction[] = [
         { id: 'd1', isDemo: true, type: 'income', amount: amt.salary, categoryId: 'income', note: copy.salary, date: `${month}-01`, time: '09:00', createdAt: Date.now() - 86400000 * 6 },
@@ -464,7 +559,7 @@ export function usePentyStore() {
           name: copy.goalHoliday,
           targetAmount: amt.g1t,
           savedAmount: amt.g1d1 + amt.g1d2,
-          deadline: 'Dec 2026',
+          deadline: '2026-12',
           color: '#5C72AB',
           icon: 'plane',
           deposits: [
@@ -478,7 +573,7 @@ export function usePentyStore() {
           name: copy.goalLaptop,
           targetAmount: amt.g2t,
           savedAmount: amt.g2s,
-          deadline: 'Mar 2027',
+          deadline: '2027-03',
           color: '#EAB308',
           icon: 'laptop',
           deposits: [{ id: 'dep3', amount: amt.g2s, note: copy.depBonus, date: `${month}-02` }],

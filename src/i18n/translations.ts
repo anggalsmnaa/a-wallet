@@ -65,9 +65,13 @@ export function getDefaultMonthlyBudget(currency: AppCurrency): number {
     case 'IDR':
       return 5_000_000;
     case 'USD':
-      return 2_000;
     case 'EUR':
+    case 'SGD':
       return 2_000;
+    case 'GBP':
+      return 1_600;
+    case 'JPY':
+      return 250_000;
     case 'AMD':
       return 500_000;
   }
@@ -79,7 +83,11 @@ export function getQuickAddChips(currency: AppCurrency): number[] {
       return [10_000, 50_000, 100_000];
     case 'USD':
     case 'EUR':
+    case 'SGD':
+    case 'GBP':
       return [5, 20, 50];
+    case 'JPY':
+      return [500, 1_000, 5_000];
     case 'AMD':
       return [1_000, 5_000, 10_000];
   }
@@ -87,7 +95,9 @@ export function getQuickAddChips(currency: AppCurrency): number[] {
 
 export function getNumberLocale(currency: AppCurrency, lang: AppLanguage = 'id'): string {
   if (currency === 'IDR') return 'id-ID';
-  if (currency === 'USD') return 'en-US';
+  if (currency === 'USD' || currency === 'SGD') return 'en-US';
+  if (currency === 'GBP') return 'en-GB';
+  if (currency === 'JPY') return 'ja-JP';
   if (currency === 'EUR') return lang === 'fr' || lang === 'de' || lang === 'es' ? LOCALE_MAP[lang] : 'de-DE';
   return 'en-US';
 }
@@ -101,6 +111,9 @@ export function formatMoney(
   if (hide) {
     if (currency === 'IDR') return 'Rp ••••••';
     if (currency === 'USD') return '$••••••';
+    if (currency === 'SGD') return 'S$••••••';
+    if (currency === 'GBP') return '£••••••';
+    if (currency === 'JPY') return '¥••••••';
     if (currency === 'EUR') return '€••••••';
     return `•••• ${currency}`;
   }
@@ -109,6 +122,9 @@ export function formatMoney(
   const num = new Intl.NumberFormat(getNumberLocale(currency, lang)).format(abs);
   if (currency === 'IDR') return `${sign}Rp ${num}`;
   if (currency === 'USD') return `${sign}$${num}`;
+  if (currency === 'SGD') return `${sign}S$${num}`;
+  if (currency === 'GBP') return `${sign}£${num}`;
+  if (currency === 'JPY') return `${sign}¥${num}`;
   if (currency === 'EUR') return lang === 'fr' ? `${sign}${num} €` : `${sign}€${num}`;
   return `${sign}${num} AMD`;
 }
@@ -143,6 +159,9 @@ export function formatShortMoney(
         : `${Math.round(abs)}`;
 
   if (currency === 'USD') return `${sign}$${shortVal}`;
+  if (currency === 'SGD') return `${sign}S$${shortVal}`;
+  if (currency === 'GBP') return `${sign}£${shortVal}`;
+  if (currency === 'JPY') return `${sign}¥${shortVal}`;
   if (currency === 'EUR') return lang === 'fr' ? `${sign}${shortVal} €` : `${sign}€${shortVal}`;
   return `${sign}${shortVal} AMD`;
 }
@@ -191,11 +210,39 @@ const CATEGORY_TRANSLATIONS: Record<string, Record<AppLanguage, string>> = {
     es: 'Entretenimiento',
   },
   income: {
-    id: 'Pemasukan / Gaji',
-    en: 'Income',
-    fr: 'Revenus',
-    de: 'Einkommen',
-    es: 'Ingresos',
+    id: 'Gaji',
+    en: 'Salary',
+    fr: 'Salaire',
+    de: 'Gehalt',
+    es: 'Salario',
+  },
+  bonus: {
+    id: 'Bonus & THR',
+    en: 'Bonus',
+    fr: 'Prime & Bonus',
+    de: 'Bonus',
+    es: 'Bono',
+  },
+  freelance: {
+    id: 'Freelance / Usaha',
+    en: 'Freelance / Business',
+    fr: 'Freelance / Activité',
+    de: 'Freelance / Geschäft',
+    es: 'Freelance / Negocio',
+  },
+  investment: {
+    id: 'Investasi & Dividen',
+    en: 'Investments',
+    fr: 'Investissements',
+    de: 'Investitionen',
+    es: 'Inversiones',
+  },
+  savings: {
+    id: 'Tabungan / Target',
+    en: 'Savings & Goals',
+    fr: 'Épargne & Objectifs',
+    de: 'Sparen & Ziele',
+    es: 'Ahorros y Metas',
   },
   other: {
     id: 'Lainnya',
@@ -472,6 +519,15 @@ const DICT = {
     errPinMismatch: 'Konfirmasi PIN tidak cocok.',
     pinUpdatedToast: 'PIN berhasil diperbarui!',
     monthlyBudgetPref: 'Anggaran bulanan',
+    totalIncomeLabel: 'Total pemasukan',
+    incomeByCategory: 'Pemasukan per kategori',
+    noIncomePeriod: 'Belum ada pemasukan pada periode ini.',
+    savingsRateLabel: 'Rasio tabungan',
+    vsLastMonthHigher: 'lebih tinggi dari bulan lalu',
+    vsLastMonthLower: 'lebih hemat dari bulan lalu',
+    savingsRateGood: 'dari pemasukan bulan ini berhasil disisihkan.',
+    depositToGoalPrefix: 'Setor ke target',
+    withdrawFromGoalPrefix: 'Tarik dari target',
   },
 
   en: {
@@ -724,6 +780,15 @@ const DICT = {
     errPinMismatch: 'PIN confirmation does not match.',
     pinUpdatedToast: 'PIN updated successfully!',
     monthlyBudgetPref: 'Monthly budget',
+    totalIncomeLabel: 'Total income',
+    incomeByCategory: 'Income by category',
+    noIncomePeriod: 'No income in this period yet.',
+    savingsRateLabel: 'Savings rate',
+    vsLastMonthHigher: 'higher than last month',
+    vsLastMonthLower: 'lower than last month',
+    savingsRateGood: 'of this month’s income saved.',
+    depositToGoalPrefix: 'Deposit to goal',
+    withdrawFromGoalPrefix: 'Withdraw from goal',
   },
 
   fr: {
@@ -976,6 +1041,15 @@ const DICT = {
     errPinMismatch: 'Les codes PIN ne correspondent pas.',
     pinUpdatedToast: 'PIN mis à jour !',
     monthlyBudgetPref: 'Budget mensuel',
+    totalIncomeLabel: 'Total des revenus',
+    incomeByCategory: 'Revenus par catégorie',
+    noIncomePeriod: 'Aucun revenu sur cette période.',
+    savingsRateLabel: 'Taux d’épargne',
+    vsLastMonthHigher: 'de plus que le mois dernier',
+    vsLastMonthLower: 'de moins que le mois dernier',
+    savingsRateGood: 'des revenus de ce mois épargnés.',
+    depositToGoalPrefix: 'Versement vers',
+    withdrawFromGoalPrefix: 'Retrait de',
   },
 
   de: {
@@ -1228,6 +1302,15 @@ const DICT = {
     errPinMismatch: 'Die PIN stimmt nicht überein.',
     pinUpdatedToast: 'PIN erfolgreich geändert!',
     monthlyBudgetPref: 'Monatsbudget',
+    totalIncomeLabel: 'Gesamteinnahmen',
+    incomeByCategory: 'Einnahmen nach Kategorie',
+    noIncomePeriod: 'Noch keine Einnahmen in diesem Zeitraum.',
+    savingsRateLabel: 'Sparquote',
+    vsLastMonthHigher: 'höher als letzten Monat',
+    vsLastMonthLower: 'niedriger als letzten Monat',
+    savingsRateGood: 'der Monatseinnahmen gespart.',
+    depositToGoalPrefix: 'Einzahlung in',
+    withdrawFromGoalPrefix: 'Auszahlung aus',
   },
 
   es: {
@@ -1480,6 +1563,15 @@ const DICT = {
     errPinMismatch: 'La confirmación del PIN no coincide.',
     pinUpdatedToast: '¡PIN actualizado!',
     monthlyBudgetPref: 'Presupuesto mensual',
+    totalIncomeLabel: 'Ingresos totales',
+    incomeByCategory: 'Ingresos por categoría',
+    noIncomePeriod: 'No hay ingresos en este período aún.',
+    savingsRateLabel: 'Tasa de ahorro',
+    vsLastMonthHigher: 'más que el mes pasado',
+    vsLastMonthLower: 'menos que el mes pasado',
+    savingsRateGood: 'de los ingresos de este mes ahorrados.',
+    depositToGoalPrefix: 'Depósito a meta',
+    withdrawFromGoalPrefix: 'Retiro de meta',
   },
 } as const;
 

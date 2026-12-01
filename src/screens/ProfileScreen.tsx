@@ -37,7 +37,7 @@ interface ProfileScreenProps {
   onLogout: () => void;
 }
 
-const CURRENCIES: AppCurrency[] = ['IDR', 'USD', 'EUR', 'AMD'];
+const CURRENCIES: AppCurrency[] = ['IDR', 'USD', 'EUR', 'SGD', 'JPY', 'GBP', 'AMD'];
 
 export function ProfileScreen({
   language,
@@ -134,7 +134,7 @@ export function ProfileScreen({
   };
 
   return (
-    <div className="space-y-5 pb-6">
+    <div className="mx-auto max-w-3xl space-y-5 pb-6">
       <header className="pt-2">
         <h1 className="text-2xl font-bold text-[#111111]">{t.profileTitle}</h1>
       </header>

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Clock, Home, PieChart, Target, User } from 'lucide-react';
+import { Clock, Home, PieChart, Plus, Target, User } from 'lucide-react';
 import { usePentyStore } from './store/usePentyStore';
 import { useT } from './i18n/translations';
+import { TallyoLogo } from './components/TallyoLogo';
 import { OnboardingFlow } from './components/OnboardingFlow';
 import { AddTransactionFlow } from './components/AddTransactionFlow';
 import { HomeScreen } from './screens/HomeScreen';
@@ -77,9 +78,60 @@ export function App() {
     );
   }
 
+  const navItems = [
+    { id: 'home', label: t.tabHome, Icon: Home },
+    { id: 'history', label: t.tabHistory, Icon: Clock },
+    { id: 'goals', label: t.tabGoals, Icon: Target },
+    { id: 'insights', label: t.tabInsights, Icon: PieChart },
+    { id: 'profile', label: t.tabProfile, Icon: User },
+  ] as const;
+
   return (
-    <div className="mx-auto flex min-h-dvh max-w-lg flex-col bg-white text-[#111111]">
-      <main className="safe-top flex-1 px-4 pb-24">
+    <div className="min-h-dvh bg-[#F7F7F5] text-[#111111] lg:flex">
+      {/* Desktop Left Sidebar Navigation */}
+      <aside
+        aria-label="Desktop navigation"
+        className="hidden lg:sticky lg:top-0 lg:flex lg:h-dvh lg:w-64 lg:shrink-0 lg:flex-col lg:border-r lg:border-[#E5E5E0] lg:bg-white lg:p-5"
+      >
+        <div className="flex items-center gap-2.5 px-2 pb-6">
+          <TallyoLogo className="h-9 w-9" />
+          <span className="text-xl font-extrabold tracking-tight text-[#111111]">Tallyo</span>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setAddOpen(true)}
+          className="mb-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[#FACC15] text-sm font-bold text-[#111111] transition-colors hover:bg-[#EAB308]"
+        >
+          <Plus className="h-5 w-5" aria-hidden="true" />
+          {t.add}
+        </button>
+
+        <nav className="space-y-1">
+          {navItems.map(({ id, label, Icon }) => {
+            const active = tab === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setTab(id)}
+                className={`flex min-h-11 w-full items-center gap-3 rounded-2xl px-3.5 text-sm font-semibold transition-colors ${
+                  active
+                    ? 'bg-[#FEF9C3] text-[#111111]'
+                    : 'text-[#666666] hover:bg-[#F7F7F5] hover:text-[#111111]'
+                }`}
+              >
+                <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
+                <span>{label}</span>
+              </button>
+            );
+          })}
+        </nav>
+      </aside>
+
+      {/* Main Content Container (Mobile full-width / Desktop wide max-w-5xl) */}
+      <div className="mx-auto flex min-h-dvh w-full max-w-lg flex-1 flex-col bg-white lg:max-w-5xl lg:bg-transparent">
+        <main className="safe-top flex-1 px-4 pb-24 lg:px-8 lg:py-6 lg:pb-10">
         {tab === 'home' && (
           <HomeScreen
             language={state.language}
@@ -156,23 +208,16 @@ export function App() {
             onLogout={logout}
           />
         )}
-      </main>
+        </main>
+      </div>
 
-      {/* Penty 5-Tab Bottom Navigation Bar with #FEF9C3 Pill Indicator */}
+      {/* Mobile 5-Tab Bottom Navigation Bar (hidden on lg+ where desktop sidebar is shown) */}
       <nav
         aria-label="Main navigation"
-        className="safe-bottom fixed bottom-0 left-0 right-0 z-30 border-t border-[#E5E5E0] bg-white/95 backdrop-blur-md"
+        className="safe-bottom fixed bottom-0 left-0 right-0 z-30 border-t border-[#E5E5E0] bg-white/95 backdrop-blur-md lg:hidden"
       >
         <div className="mx-auto grid max-w-lg grid-cols-5 items-center px-2 pt-1.5">
-          {(
-            [
-              { id: 'home', label: t.tabHome, Icon: Home },
-              { id: 'history', label: t.tabHistory, Icon: Clock },
-              { id: 'goals', label: t.tabGoals, Icon: Target },
-              { id: 'insights', label: t.tabInsights, Icon: PieChart },
-              { id: 'profile', label: t.tabProfile, Icon: User },
-            ] as const
-          ).map(({ id, label, Icon }) => {
+          {navItems.map(({ id, label, Icon }) => {
             const active = tab === id;
             return (
               <button

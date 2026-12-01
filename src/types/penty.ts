@@ -1,5 +1,5 @@
 export type AppLanguage = 'id' | 'en' | 'fr' | 'de' | 'es';
-export type AppCurrency = 'IDR' | 'USD' | 'EUR' | 'AMD';
+export type AppCurrency = 'IDR' | 'USD' | 'EUR' | 'SGD' | 'JPY' | 'GBP' | 'AMD';
 export type TransactionType = 'expense' | 'income';
 
 export type CategoryIconKey =
@@ -9,6 +9,8 @@ export type CategoryIconKey =
   | 'car'
   | 'heart-pulse'
   | 'film'
+  | 'briefcase'
+  | 'coins'
   | 'trending-up'
   | 'package';
 

@@ -71,3 +71,13 @@ export function formatMonthTitle(monthKey: string, lang: AppLanguage = 'id'): st
     year: 'numeric',
   }).format(new Date(y, m - 1, 1));
 }
+
+export function formatFullDate(dateStr: string, lang: AppLanguage = 'id'): string {
+  if (!dateStr || !/^\d{4}-\d{2}-\d{2}/.test(dateStr)) return dateStr;
+  const [y, m, d] = dateStr.slice(0, 10).split('-').map(Number);
+  return new Intl.DateTimeFormat(LOCALE_MAP[lang] ?? 'id-ID', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  }).format(new Date(y, m - 1, d));
+}

@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
 import { Clock, Home, PieChart, Plus, Target, User } from 'lucide-react';
 import { usePentyStore } from './store/usePentyStore';
 import { useT } from './i18n/translations';
 import { exportBackupJSON, exportReportPDF, exportTransactionsCSV } from './utils/exportData';
 import { TallyoLogo } from './components/TallyoLogo';
+import { PublicDownloadGate } from './components/PublicDownloadGate';
 import { OnboardingFlow } from './components/OnboardingFlow';
 import { AddTransactionFlow } from './components/AddTransactionFlow';
 import { HomeScreen } from './screens/HomeScreen';
@@ -78,6 +80,17 @@ export function App() {
   const t = useT(state.language);
   const [tab, setTab] = useState<PentyTab>(loadSavedTab);
   const [addOpen, setAddOpen] = useState(false);
+  const [ownerUnlocked, setOwnerUnlocked] = useState(() => {
+    if (Capacitor.isNativePlatform()) return true;
+    try {
+      if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
+        return true;
+      }
+      return localStorage.getItem('tallyo:owner-access:v1') === '1';
+    } catch {
+      return false;
+    }
+  });
 
   useEffect(() => {
     document.documentElement.lang = state.language;
@@ -90,6 +103,10 @@ export function App() {
       // Ignore storage errors
     }
   }, [tab]);
+
+  if (!ownerUnlocked) {
+    return <PublicDownloadGate onUnlockOwner={() => setOwnerUnlocked(true)} />;
+  }
 
   if (!state.onboardingDone) {
     return (

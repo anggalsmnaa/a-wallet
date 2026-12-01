@@ -46,6 +46,8 @@ export default defineConfig(({ command }) => {
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
+          globIgnores: ['**/*.apk'],
+          navigateFallbackDenylist: [/\.apk$/i],
         },
       }),
     ],

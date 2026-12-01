@@ -21,7 +21,12 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
-import type { AppCurrency, AppLanguage, PentyUser } from '../types/penty';
+import type {
+  AppCurrency,
+  AppLanguage,
+  PentySecuritySettings,
+  PentyUser,
+} from '../types/penty';
 import {
   formatMoney,
   getNumberLocale,
@@ -29,16 +34,23 @@ import {
   useT,
 } from '../i18n/translations';
 import { compressAvatarImage } from '../utils/exportData';
+import { SecurityScreen } from './SecurityScreen';
 
 interface ProfileScreenProps {
   language: AppLanguage;
   currency: AppCurrency;
   user: PentyUser | null;
+  security: PentySecuritySettings;
   monthlyBudget: number;
   transactionCount: number;
   goalCount: number;
   hasDemoData: boolean;
   onUpdateUser: (patch: Partial<PentyUser>) => void;
+  onUpdateSecurity: (patch: Partial<PentySecuritySettings>) => void;
+  onSetDevicePin: (newPin: string, recoveryCode?: string) => void;
+  onSetRecoveryCode: (code: string) => void;
+  onRecordPinFailure: () => void;
+  onResetPinFailures: () => void;
   onChangeLanguage: (lang: AppLanguage) => void;
   onChangeCurrency: (curr: AppCurrency) => void;
   onSetBudget: (amount: number) => void;
@@ -68,11 +80,17 @@ export function ProfileScreen({
   language,
   currency,
   user,
+  security,
   monthlyBudget,
   transactionCount,
   goalCount,
   hasDemoData,
   onUpdateUser,
+  onUpdateSecurity,
+  onSetDevicePin,
+  onSetRecoveryCode,
+  onRecordPinFailure,
+  onResetPinFailures,
   onChangeLanguage,
   onChangeCurrency,
   onSetBudget,
@@ -90,6 +108,9 @@ export function ProfileScreen({
   const isId = language === 'id';
   const numLocale = getNumberLocale(currency, language);
 
+  // Dedicated Security sub-page
+  const [securityPageOpen, setSecurityPageOpen] = useState(false);
+
   // Personal info modal state (first name, last name, avatar, locked username + change username flow)
   const [personalInfoOpen, setPersonalInfoOpen] = useState(false);
   const [firstNameDraft, setFirstNameDraft] = useState('');
@@ -100,13 +121,6 @@ export function ProfileScreen({
   const [newUsernameInput, setNewUsernameInput] = useState('');
   const [usernameError, setUsernameError] = useState('');
   const [usernameSavedMsg, setUsernameSavedMsg] = useState(false);
-
-  // Change 6-digit PIN state
-  const [pinEditorOpen, setPinEditorOpen] = useState(false);
-  const [newPin, setNewPin] = useState('');
-  const [confirmNewPin, setConfirmNewPin] = useState('');
-  const [pinError, setPinError] = useState('');
-  const [pinSavedMsg, setPinSavedMsg] = useState(false);
 
   // Family connection via username state
   const [familyOpen, setFamilyOpen] = useState(false);
@@ -255,25 +269,6 @@ export function ProfileScreen({
     setTimeout(() => setBackupFeedback(null), 4000);
   };
 
-  const handleSavePin = (e: React.FormEvent) => {
-    e.preventDefault();
-    setPinError('');
-    if (!/^\d{6}$/.test(newPin)) {
-      setPinError(t.errPin6Digits);
-      return;
-    }
-    if (newPin !== confirmNewPin) {
-      setPinError(t.errPinMismatch);
-      return;
-    }
-    onUpdateUser({ pin: newPin });
-    setNewPin('');
-    setConfirmNewPin('');
-    setPinEditorOpen(false);
-    setPinSavedMsg(true);
-    setTimeout(() => setPinSavedMsg(false), 3000);
-  };
-
   const handleSaveBudget = (e: React.FormEvent) => {
     e.preventDefault();
     const val = Number(budgetDraft.replace(/\D/g, ''));
@@ -299,6 +294,24 @@ export function ProfileScreen({
     setCopiedUsername(true);
     setTimeout(() => setCopiedUsername(false), 2000);
   };
+
+  if (securityPageOpen) {
+    return (
+      <SecurityScreen
+        language={language}
+        user={user}
+        security={security}
+        onBack={() => setSecurityPageOpen(false)}
+        onUpdateSecurity={onUpdateSecurity}
+        onSetDevicePin={onSetDevicePin}
+        onSetRecoveryCode={onSetRecoveryCode}
+        onRecordPinFailure={onRecordPinFailure}
+        onResetPinFailures={onResetPinFailures}
+        onUpdatePassword={(newPassword) => onUpdateUser({ password: newPassword })}
+        onDeleteAllLocalData={onDeleteAccount}
+      />
+    );
+  }
 
   return (
     <div className="mx-auto max-w-3xl space-y-5 pb-6">
@@ -374,69 +387,24 @@ export function ProfileScreen({
 
           <button
             type="button"
-            onClick={() => {
-              setPinError('');
-              setNewPin('');
-              setConfirmNewPin('');
-              setPinEditorOpen((o) => !o);
-            }}
-            className="flex min-h-13 w-full items-center justify-between px-4 text-left"
+            onClick={() => setSecurityPageOpen(true)}
+            className="flex min-h-13 w-full items-center justify-between px-4 text-left hover:bg-[#F7F7F5]"
           >
             <span className="flex items-center gap-3 text-sm font-medium text-[#111111]">
               <Shield className="h-4 w-4 text-[#111111]" aria-hidden="true" />
               {t.security}
             </span>
-            <span className="flex items-center gap-1 text-xs font-medium text-[#666666]">
-              {pinSavedMsg ? t.pinUpdatedToast : `PIN (${user?.pin?.length || 6})`}
+            <span className="flex items-center gap-1.5 text-xs font-medium text-[#666666]">
+              {security.pinLockEnabled ? (
+                <span className="rounded-full bg-[#FEF9C3] px-2.5 py-0.5 font-bold text-[#111111]">
+                  {isId ? 'Aktif' : 'On'}
+                </span>
+              ) : (
+                <span>{isId ? 'Nonaktif' : 'Off'}</span>
+              )}
               <ChevronRight className="h-4 w-4" aria-hidden="true" />
             </span>
           </button>
-
-          {pinEditorOpen && (
-            <form onSubmit={handleSavePin} className="space-y-3 bg-[#F7F7F5] px-4 py-3.5">
-              <p className="text-xs font-bold text-[#111111]">{t.changePinTitle}</p>
-              <input
-                type="password"
-                inputMode="numeric"
-                maxLength={6}
-                required
-                value={newPin}
-                onChange={(e) => setNewPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                placeholder={t.newPinLabel}
-                className="min-h-11 w-full rounded-xl border border-[#E5E5E0] bg-white px-3 text-sm outline-none focus-visible:border-[#111111]"
-              />
-              <input
-                type="password"
-                inputMode="numeric"
-                maxLength={6}
-                required
-                value={confirmNewPin}
-                onChange={(e) => setConfirmNewPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                placeholder={t.confirmNewPinLabel}
-                className="min-h-11 w-full rounded-xl border border-[#E5E5E0] bg-white px-3 text-sm outline-none focus-visible:border-[#111111]"
-              />
-              {pinError && (
-                <p role="alert" className="text-xs font-semibold text-[#C4271B]">
-                  {pinError}
-                </p>
-              )}
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => setPinEditorOpen(false)}
-                  className="min-h-10 flex-1 rounded-full border border-[#E5E5E0] bg-white text-xs font-semibold text-[#666666]"
-                >
-                  {t.cancelBtn}
-                </button>
-                <button
-                  type="submit"
-                  className="min-h-10 flex-1 rounded-full bg-[#111111] text-xs font-semibold text-white"
-                >
-                  {t.saveBtn}
-                </button>
-              </div>
-            </form>
-          )}
 
           {/* Family Connection via Username only (no Family ID) */}
           <button

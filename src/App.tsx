@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { Clock, Home, PieChart, Plus, Target, User } from 'lucide-react';
 import { usePentyStore } from './store/usePentyStore';
@@ -6,6 +6,7 @@ import { useT } from './i18n/translations';
 import { exportBackupJSON, exportReportPDF, exportTransactionsCSV } from './utils/exportData';
 import { TallyoLogo } from './components/TallyoLogo';
 import { PublicDownloadGate } from './components/PublicDownloadGate';
+import { AppLockScreen } from './components/AppLockScreen';
 import { OnboardingFlow } from './components/OnboardingFlow';
 import { AddTransactionFlow } from './components/AddTransactionFlow';
 import { HomeScreen } from './screens/HomeScreen';
@@ -46,6 +47,11 @@ export function App() {
     joinFamily,
     leaveFamily,
     resetCredentials,
+    updateSecurity,
+    setDevicePin,
+    setRecoveryCode,
+    recordPinFailure,
+    resetPinFailures,
     deleteAccount,
     importBackup,
     toggleHideBalances,
@@ -92,6 +98,56 @@ export function App() {
     }
   });
 
+  // App Lock & Auto-Lock state
+  const [appLocked, setAppLocked] = useState(
+    () => Boolean(state.onboardingDone && state.security.pinLockEnabled && state.security.pinHash)
+  );
+  const [isBackgrounded, setIsBackgrounded] = useState(false);
+  const hiddenAtRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const handleVisibility = () => {
+      if (!state.onboardingDone || !state.security.pinLockEnabled || !state.security.pinHash) {
+        return;
+      }
+      if (document.visibilityState === 'hidden') {
+        hiddenAtRef.current = Date.now();
+        setIsBackgrounded(true);
+        if (state.security.autoLock === 'immediate') {
+          setAppLocked(true);
+        }
+      } else if (document.visibilityState === 'visible') {
+        setIsBackgrounded(false);
+        const hiddenAt = hiddenAtRef.current;
+        hiddenAtRef.current = null;
+        if (hiddenAt !== null) {
+          const elapsed = Date.now() - hiddenAt;
+          const threshold =
+            state.security.autoLock === 'immediate'
+              ? 0
+              : state.security.autoLock === '1m'
+                ? 60_000
+                : 5 * 60_000;
+          if (elapsed >= threshold) {
+            setAppLocked(true);
+          }
+        }
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => document.removeEventListener('visibilitychange', handleVisibility);
+  }, [
+    state.onboardingDone,
+    state.security.pinLockEnabled,
+    state.security.pinHash,
+    state.security.autoLock,
+  ]);
+
+  const effectiveHideBalances =
+    state.hideBalances ||
+    ((appLocked || isBackgrounded) && state.security.hideBalanceWhenLocked);
+
   useEffect(() => {
     document.documentElement.lang = state.language;
   }, [state.language]);
@@ -113,9 +169,15 @@ export function App() {
       <OnboardingFlow
         language={state.language}
         existingUser={state.user}
+        security={state.security}
         onSelectLanguage={setLanguage}
-        onComplete={completeOnboarding}
+        onComplete={(u, opts) => {
+          setAppLocked(false);
+          completeOnboarding(u, opts);
+        }}
         onResetCredentials={resetCredentials}
+        onRecordPinFailure={recordPinFailure}
+        onResetPinFailures={resetPinFailures}
       />
     );
   }
@@ -181,7 +243,7 @@ export function App() {
             user={state.user}
             balance={totals.balance}
             monthlyBudget={state.monthlyBudget}
-            hideBalances={state.hideBalances}
+            hideBalances={effectiveHideBalances}
             hasDemoData={hasDemoData}
             ledgers={state.ledgers}
             activeLedgerId={state.activeLedgerId}
@@ -217,7 +279,7 @@ export function App() {
           <HistoryScreen
             language={state.language}
             currency={state.currency}
-            hideBalances={state.hideBalances}
+            hideBalances={effectiveHideBalances}
             categories={state.categories}
             wallets={activeWallets}
             transactions={activeTransactions}
@@ -231,7 +293,7 @@ export function App() {
           <GoalsScreen
             language={state.language}
             currency={state.currency}
-            hideBalances={state.hideBalances}
+            hideBalances={effectiveHideBalances}
             goals={activeGoals}
             onAddGoal={addGoal}
             onUpdateGoal={updateGoal}
@@ -246,7 +308,7 @@ export function App() {
           <InsightsScreen
             language={state.language}
             currency={state.currency}
-            hideBalances={state.hideBalances}
+            hideBalances={effectiveHideBalances}
             categories={state.categories}
             wallets={activeWallets}
             goals={activeGoals}
@@ -259,11 +321,17 @@ export function App() {
             language={state.language}
             currency={state.currency}
             user={state.user}
+            security={state.security}
             monthlyBudget={state.monthlyBudget}
             transactionCount={activeTransactions.length}
             goalCount={activeGoals.length}
             hasDemoData={hasDemoData}
             onUpdateUser={updateUser}
+            onUpdateSecurity={updateSecurity}
+            onSetDevicePin={setDevicePin}
+            onSetRecoveryCode={setRecoveryCode}
+            onRecordPinFailure={recordPinFailure}
+            onResetPinFailures={resetPinFailures}
             onChangeLanguage={(lang) => setLanguage(lang, state.transactions.length === 0)}
             onChangeCurrency={setCurrency}
             onSetBudget={setMonthlyBudget}
@@ -289,7 +357,10 @@ export function App() {
             onImportBackup={importBackup}
             onClearDemo={clearDemoData}
             onLogout={logout}
-            onDeleteAccount={deleteAccount}
+            onDeleteAccount={() => {
+              setAppLocked(false);
+              deleteAccount();
+            }}
           />
         )}
         </main>
@@ -338,6 +409,21 @@ export function App() {
         transactions={activeTransactions}
         onSave={addTransaction}
       />
+      {/* Fullscreen App Lock Overlay (when PIN Lock is ON) */}
+      {state.security.pinLockEnabled && state.security.pinHash && appLocked && (
+        <AppLockScreen
+          language={state.language}
+          security={state.security}
+          onUnlock={() => setAppLocked(false)}
+          onRecordFailure={recordPinFailure}
+          onResetFailures={resetPinFailures}
+          onSetDevicePin={setDevicePin}
+          onDeleteAllLocalData={() => {
+            setAppLocked(false);
+            deleteAccount();
+          }}
+        />
+      )}
     </div>
   );
 }

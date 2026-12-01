@@ -14,6 +14,20 @@ export type CategoryIconKey =
   | 'trending-up'
   | 'package';
 
+export type AutoLockDelay = 'immediate' | '1m' | '5m';
+
+export interface PentySecuritySettings {
+  pinLockEnabled: boolean;
+  pinHash?: string; // salted SHA-256 hash — plaintext PIN is never persisted
+  recoveryCodeHash?: string; // salted SHA-256 hash of recovery code
+  biometricEnabled: boolean;
+  biometricCredentialId?: string;
+  autoLock: AutoLockDelay;
+  hideBalanceWhenLocked: boolean;
+  failedPinAttempts: number;
+  lockoutUntil?: number;
+}
+
 export interface PentyUser {
   username?: string;
   password?: string;
@@ -23,7 +37,7 @@ export interface PentyUser {
   avatarUrl?: string;
   email?: string;
   phone?: string;
-  pin: string;
+  pin?: string; // legacy only, automatically migrated & cleared into security.pinHash
   biometricsEnabled: boolean;
   notificationsEnabled: boolean;
   memberSince: string; // e.g. "Nov 2026"
@@ -120,6 +134,7 @@ export interface PentyState {
   user: PentyUser | null;
   monthlyBudget: number;
   hideBalances: boolean;
+  security: PentySecuritySettings;
   activeLedgerId: string;
   ledgers: PentyLedger[];
   categories: PentyCategory[];

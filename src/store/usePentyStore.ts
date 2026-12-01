@@ -6,12 +6,18 @@ import type {
   PentyCategory,
   PentyGoal,
   PentyLedger,
+  PentySecuritySettings,
   PentyState,
   PentyTransaction,
   PentyUser,
   PentyWallet,
 } from '../types/penty';
 import { getTodayISO, getMonthKey } from '../utils/format';
+import {
+  getLockoutDurationMs,
+  hashPin,
+  hashRecoveryCode,
+} from '../utils/security';
 import { generateFamilyCode } from '../lib/supabase';
 import {
   getDefaultCurrencyForLanguage,
@@ -54,6 +60,14 @@ export const DEFAULT_WALLETS: PentyWallet[] = [
   { id: 'ewallet', ledgerId: 'default', name: 'E-Wallet', nameId: 'Dompet Digital', type: 'ewallet', initialBalance: 0, color: '#EAB308' },
 ];
 
+export const DEFAULT_SECURITY: PentySecuritySettings = {
+  pinLockEnabled: false,
+  biometricEnabled: false,
+  autoLock: 'immediate',
+  hideBalanceWhenLocked: true,
+  failedPinAttempts: 0,
+};
+
 const INITIAL_STATE: PentyState = {
   onboardingDone: false,
   language: 'id',
@@ -61,6 +75,7 @@ const INITIAL_STATE: PentyState = {
   user: null,
   monthlyBudget: 5000000,
   hideBalances: false,
+  security: DEFAULT_SECURITY,
   activeLedgerId: 'default',
   ledgers: DEFAULT_LEDGERS,
   categories: PENTY_CATEGORIES,
@@ -114,9 +129,32 @@ function loadState(): PentyState {
       }
     }
 
+    // Migrate any legacy plaintext user.pin into salted SHA-256 security.pinHash and erase plaintext
+    let migratedUser = parsed.user ?? null;
+    let security: PentySecuritySettings = {
+      ...DEFAULT_SECURITY,
+      ...(parsed.security ?? {}),
+    };
+    if (migratedUser && migratedUser.pin) {
+      const legacyPin = migratedUser.pin;
+      const isGuestDefault = migratedUser.username === 'guest' && legacyPin === '123456';
+      if (!security.pinHash && !isGuestDefault && /^\d{6}$/.test(legacyPin)) {
+        security = {
+          ...security,
+          pinHash: hashPin(legacyPin),
+          pinLockEnabled: true,
+        };
+      }
+      const { pin: _removedPin, ...cleanUser } = migratedUser;
+      void _removedPin;
+      migratedUser = cleanUser;
+    }
+
     return {
       ...INITIAL_STATE,
       ...parsed,
+      user: migratedUser,
+      security,
       language,
       currency,
       monthlyBudget,
@@ -302,24 +340,48 @@ export function usePentyStore() {
     });
   }, []);
 
-  const completeOnboarding = useCallback((user: Omit<PentyUser, 'memberSince' | 'familyCode'>) => {
-    setState((prev) => {
-      const now = new Date();
-      const memberSince = new Intl.DateTimeFormat(LOCALE_MAP[prev.language] ?? 'en-US', {
-        month: 'short',
-        year: 'numeric',
-      }).format(now);
-      return {
-        ...prev,
-        onboardingDone: true,
-        user: {
-          ...user,
-          memberSince,
-          familyCode: generateFamilyCode(),
-        },
-      };
-    });
-  }, []);
+  const completeOnboarding = useCallback(
+    (
+      user: Omit<PentyUser, 'memberSince' | 'familyCode'>,
+      pinOptions?: { pin?: string; recoveryCode?: string }
+    ) => {
+      setState((prev) => {
+        const now = new Date();
+        const memberSince = new Intl.DateTimeFormat(LOCALE_MAP[prev.language] ?? 'en-US', {
+          month: 'short',
+          year: 'numeric',
+        }).format(now);
+        const { pin: legacyPin, ...cleanUser } = user;
+        const incomingPin = pinOptions?.pin || legacyPin;
+        const shouldEnablePin =
+          Boolean(incomingPin && /^\d{6}$/.test(incomingPin)) && cleanUser.username !== 'guest';
+        const nextSecurity: PentySecuritySettings = shouldEnablePin && incomingPin
+          ? {
+              ...prev.security,
+              pinLockEnabled: true,
+              pinHash: hashPin(incomingPin),
+              recoveryCodeHash: pinOptions?.recoveryCode
+                ? hashRecoveryCode(pinOptions.recoveryCode)
+                : prev.security.recoveryCodeHash,
+              failedPinAttempts: 0,
+              lockoutUntil: undefined,
+            }
+          : prev.security;
+
+        return {
+          ...prev,
+          onboardingDone: true,
+          security: nextSecurity,
+          user: {
+            ...cleanUser,
+            memberSince,
+            familyCode: generateFamilyCode(),
+          },
+        };
+      });
+    },
+    []
+  );
 
   const updateUser = useCallback((patch: Partial<PentyUser>) => {
     setState((prev) => ({
@@ -351,12 +413,80 @@ export function usePentyStore() {
     }));
   }, []);
 
-  const resetCredentials = useCallback((newPassword: string, newPin: string) => {
+  const resetCredentials = useCallback((newPassword: string, newPin?: string) => {
     setState((prev) => ({
       ...prev,
-      user: prev.user
-        ? { ...prev.user, password: newPassword, pin: newPin }
-        : prev.user,
+      user: prev.user ? { ...prev.user, password: newPassword } : prev.user,
+      security:
+        newPin && /^\d{6}$/.test(newPin)
+          ? {
+              ...prev.security,
+              pinHash: hashPin(newPin),
+              pinLockEnabled: true,
+              failedPinAttempts: 0,
+              lockoutUntil: undefined,
+            }
+          : prev.security,
+    }));
+  }, []);
+
+  const updateSecurity = useCallback((patch: Partial<PentySecuritySettings>) => {
+    setState((prev) => ({
+      ...prev,
+      security: { ...prev.security, ...patch },
+    }));
+  }, []);
+
+  const setDevicePin = useCallback((newPin: string, recoveryCode?: string) => {
+    if (!/^\d{6}$/.test(newPin)) return;
+    setState((prev) => ({
+      ...prev,
+      security: {
+        ...prev.security,
+        pinHash: hashPin(newPin),
+        pinLockEnabled: true,
+        recoveryCodeHash: recoveryCode
+          ? hashRecoveryCode(recoveryCode)
+          : prev.security.recoveryCodeHash,
+        failedPinAttempts: 0,
+        lockoutUntil: undefined,
+      },
+    }));
+  }, []);
+
+  const setRecoveryCode = useCallback((recoveryCode: string) => {
+    setState((prev) => ({
+      ...prev,
+      security: {
+        ...prev.security,
+        recoveryCodeHash: hashRecoveryCode(recoveryCode),
+      },
+    }));
+  }, []);
+
+  const recordPinFailure = useCallback(() => {
+    setState((prev) => {
+      const nextAttempts = (prev.security.failedPinAttempts || 0) + 1;
+      const lockMs = getLockoutDurationMs(nextAttempts);
+      return {
+        ...prev,
+        security: {
+          ...prev.security,
+          failedPinAttempts: nextAttempts,
+          lockoutUntil: lockMs > 0 ? Date.now() + lockMs : prev.security.lockoutUntil,
+        },
+      };
+    });
+  }, []);
+
+  const resetPinFailures = useCallback(() => {
+    setState((prev) => ({
+      ...prev,
+      security: {
+        ...prev.security,
+        failedPinAttempts: 0,
+        lockoutUntil: undefined,
+      },
     }));
   }, []);
 
@@ -988,6 +1118,11 @@ export function usePentyStore() {
     joinFamily,
     leaveFamily,
     resetCredentials,
+    updateSecurity,
+    setDevicePin,
+    setRecoveryCode,
+    recordPinFailure,
+    resetPinFailures,
     deleteAccount,
     importBackup,
     toggleHideBalances,

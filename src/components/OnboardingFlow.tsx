@@ -9,16 +9,28 @@ import {
   Lock,
   Sparkles,
 } from 'lucide-react';
-import type { AppLanguage, PentyUser } from '../types/penty';
+import type { AppLanguage, PentySecuritySettings, PentyUser } from '../types/penty';
 import { LANGUAGE_OPTIONS, useT } from '../i18n/translations';
+import {
+  checkWeakPin,
+  formatCountdown,
+  generateRecoveryCode,
+  verifyPinHash,
+} from '../utils/security';
 import { TallyoLogo } from './TallyoLogo';
 
 interface OnboardingFlowProps {
   language: AppLanguage;
   existingUser: PentyUser | null;
+  security: PentySecuritySettings;
   onSelectLanguage: (lang: AppLanguage, syncCurrency: boolean) => void;
-  onComplete: (user: Omit<PentyUser, 'memberSince' | 'familyCode'>) => void;
-  onResetCredentials: (newPassword: string, newPin: string) => void;
+  onComplete: (
+    user: Omit<PentyUser, 'memberSince' | 'familyCode'>,
+    pinOptions?: { pin?: string; recoveryCode?: string }
+  ) => void;
+  onResetCredentials: (newPassword: string, newPin?: string) => void;
+  onRecordPinFailure: () => void;
+  onResetPinFailures: () => void;
 }
 
 type Step = 'language' | 'welcome' | 'signup' | 'login' | 'recover' | 'pin' | 'allset';
@@ -38,9 +50,12 @@ function loadOnboardingStep(): Step {
 export function OnboardingFlow({
   language,
   existingUser,
+  security,
   onSelectLanguage,
   onComplete,
   onResetCredentials,
+  onRecordPinFailure,
+  onResetPinFailures,
 }: OnboardingFlowProps) {
   const t = useT(language);
   const isId = language === 'id';
@@ -66,13 +81,23 @@ export function OnboardingFlow({
 
   const [agreed, setAgreed] = useState(true);
   const [pin, setPin] = useState('');
+  const [signupRecoveryCode, setSignupRecoveryCode] = useState('');
   const [loginPin, setLoginPin] = useState('');
-  const [attempts, setAttempts] = useState(0);
+  const [now, setNow] = useState(Date.now());
   const [error, setError] = useState('');
   const [recoverUsername, setRecoverUsername] = useState(initialUsername);
   const [recoverPassword, setRecoverPassword] = useState('');
   const [recoverPin, setRecoverPin] = useState('');
   const [recoverNotice, setRecoverNotice] = useState('');
+
+  const remainingLockMs = Math.max(0, (security.lockoutUntil ?? 0) - now);
+  const isPinLockedOut = remainingLockMs > 0;
+
+  useEffect(() => {
+    if (!isPinLockedOut) return;
+    const id = setInterval(() => setNow(Date.now()), 500);
+    return () => clearInterval(id);
+  }, [isPinLockedOut]);
 
   useEffect(() => {
     try {
@@ -89,8 +114,6 @@ export function OnboardingFlow({
       // Ignore storage errors
     }
   };
-
-  const expectedLoginPin = existingUser?.pin || '123456';
 
   const handleSignupNext = (e: React.FormEvent) => {
     e.preventDefault();
@@ -148,7 +171,6 @@ export function OnboardingFlow({
       username: existingUser?.username || cleanUser,
       password: existingUser?.password || loginPassword,
       fullName: existingUser?.fullName || cleanUser,
-      pin: existingUser?.pin || '123456',
       biometricsEnabled: false,
       notificationsEnabled: true,
     });
@@ -157,29 +179,34 @@ export function OnboardingFlow({
   const handlePinDigit = (digit: string, isLogin = false) => {
     setError('');
     if (isLogin) {
-      if (loginPin.length >= expectedLoginPin.length) return;
+      if (isPinLockedOut || loginPin.length >= 6) return;
       const next = loginPin + digit;
       setLoginPin(next);
-      if (next.length === expectedLoginPin.length) {
-        if (next === expectedLoginPin) {
+      if (next.length === 6) {
+        const matched = security.pinHash
+          ? verifyPinHash(next, security.pinHash)
+          : false;
+        if (matched) {
+          onResetPinFailures();
           const fallbackUser = existingUser?.username || 'asepjoko123';
           clearSavedStep();
           onComplete({
             username: fallbackUser,
             password: existingUser?.password,
             fullName: existingUser?.fullName || fallbackUser,
-            pin: expectedLoginPin,
             biometricsEnabled: false,
             notificationsEnabled: true,
           });
         } else {
-          const nextAttempts = attempts + 1;
-          setAttempts(nextAttempts);
+          onRecordPinFailure();
+          const nextAttempts = (security.failedPinAttempts || 0) + 1;
           setLoginPin('');
           setError(
-            nextAttempts >= 3
-              ? t.errPinTooMany
-              : `${t.errPinWrong} ${nextAttempts}/3.`
+            nextAttempts >= 5
+              ? isId
+                ? 'Terlalu banyak percobaan salah. Tunggu hingga hitung mundur selesai.'
+                : 'Too many failed attempts. Wait until countdown finishes.'
+              : `${t.errPinWrong} ${nextAttempts}/5.`
           );
         }
       }
@@ -190,6 +217,12 @@ export function OnboardingFlow({
     const next = pin + digit;
     setPin(next);
     if (next.length === 6) {
+      if (checkWeakPin(next).weak) {
+        setPin('');
+        setError(isId ? 'PIN terlalu mudah ditebak' : 'PIN is too easy to guess');
+        return;
+      }
+      setSignupRecoveryCode(generateRecoveryCode());
       setTimeout(() => setStep('allset'), 180);
     }
   };
@@ -222,10 +255,13 @@ export function OnboardingFlow({
       setError(t.errPin6Digits);
       return;
     }
+    if (checkWeakPin(recoverPin).weak) {
+      setError(isId ? 'PIN terlalu mudah ditebak' : 'PIN is too easy to guess');
+      return;
+    }
     onResetCredentials(recoverPassword, recoverPin);
     setLoginPassword('');
     setLoginPin('');
-    setAttempts(0);
     setRecoverNotice(
       isId
         ? 'Password & PIN baru berhasil disimpan. Silakan masuk kembali.'
@@ -237,14 +273,19 @@ export function OnboardingFlow({
   const finishAllSet = () => {
     const cleanUser = username.trim() || 'asepjoko123';
     clearSavedStep();
-    onComplete({
-      username: cleanUser,
-      password: password || undefined,
-      fullName: fullName.trim() || cleanUser,
-      pin: pin || '123456',
-      biometricsEnabled: false,
-      notificationsEnabled: true,
-    });
+    onComplete(
+      {
+        username: cleanUser,
+        password: password || undefined,
+        fullName: fullName.trim() || cleanUser,
+        biometricsEnabled: false,
+        notificationsEnabled: true,
+      },
+      {
+        pin: pin || undefined,
+        recoveryCode: signupRecoveryCode || undefined,
+      }
+    );
   };
 
   return (
@@ -374,7 +415,6 @@ export function OnboardingFlow({
                 onComplete({
                   username: 'guest',
                   fullName: t.guestName,
-                  pin: '123456',
                   biometricsEnabled: false,
                   notificationsEnabled: true,
                 });
@@ -648,24 +688,37 @@ export function OnboardingFlow({
                 </div>
                 <h1 className="mt-3 text-2xl font-bold text-[#111111]">{t.logIn}</h1>
                 <p className="mt-1 text-sm text-[#666666]">
-                  {existingUser?.username ? `@${existingUser.username}` : `PIN ${expectedLoginPin.length} digit`}
+                  {existingUser?.username ? `@${existingUser.username}` : 'PIN 6 digit'}
                 </p>
 
-                {/* PIN dots */}
-                <div className="mt-6 flex justify-center gap-3.5">
-                  {Array.from({ length: expectedLoginPin.length }, (_, i) => (
+                {/* PIN dots (6 boxes) */}
+                <div className="mx-auto mt-6 grid max-w-xs grid-cols-6 gap-2.5">
+                  {Array.from({ length: 6 }, (_, i) => (
                     <span
                       key={i}
-                      className={`h-4 w-4 rounded-full border-2 transition-colors ${
+                      className={`flex h-12 items-center justify-center rounded-2xl border-2 transition-colors ${
                         i < loginPin.length
-                          ? 'border-[#111111] bg-[#111111]'
+                          ? 'border-[#111111] bg-[#FEF9C3]/40'
                           : 'border-[#E5E5E0] bg-[#F7F7F5]'
                       }`}
-                    />
+                    >
+                      {i < loginPin.length ? (
+                        <span className="h-3 w-3 rounded-full bg-[#111111]" />
+                      ) : (
+                        <span className="h-1.5 w-1.5 rounded-full bg-[#D4D4CC]" />
+                      )}
+                    </span>
                   ))}
                 </div>
 
-                {error && (
+                {isPinLockedOut && (
+                  <p role="alert" className="mt-4 rounded-xl bg-[#FEF3F2] px-3.5 py-2.5 text-xs font-semibold text-[#C4271B]">
+                    {isId
+                      ? `Terkunci sementara. Coba lagi dalam ${formatCountdown(remainingLockMs)}.`
+                      : `Temporarily locked. Try again in ${formatCountdown(remainingLockMs)}.`}
+                  </p>
+                )}
+                {!isPinLockedOut && error && (
                   <p role="alert" className="mt-4 rounded-xl bg-[#FEF3F2] px-3.5 py-2 text-xs font-semibold text-[#C4271B]">
                     {error}
                   </p>
@@ -687,7 +740,6 @@ export function OnboardingFlow({
                   <button
                     type="button"
                     onClick={() => {
-                      setAttempts(0);
                       setError('');
                       setRecoverUsername(existingUser?.username || loginUsername);
                       setRecoverPassword('');
@@ -837,18 +889,31 @@ export function OnboardingFlow({
             <h1 className="text-2xl font-bold text-[#111111]">{t.createPinTitle}</h1>
             <p className="mt-1 text-sm text-[#666666]">{t.createPinSub}</p>
 
-            <div className="mt-8 flex justify-center gap-3.5">
+            <div className="mx-auto mt-8 grid max-w-xs grid-cols-6 gap-2.5">
               {[0, 1, 2, 3, 4, 5].map((i) => (
                 <span
                   key={i}
-                  className={`h-4 w-4 rounded-full border-2 transition-colors ${
-                    i < pin.length
-                      ? 'border-[#111111] bg-[#111111]'
-                      : 'border-[#E5E5E0] bg-[#F7F7F5]'
+                  className={`flex h-12 items-center justify-center rounded-2xl border-2 transition-colors ${
+                    error
+                      ? 'border-[#C4271B] bg-[#FEF3F2]'
+                      : i < pin.length
+                        ? 'border-[#111111] bg-[#FEF9C3]/40'
+                        : 'border-[#E5E5E0] bg-[#F7F7F5]'
                   }`}
-                />
+                >
+                  {i < pin.length ? (
+                    <span className="h-3 w-3 rounded-full bg-[#111111]" />
+                  ) : (
+                    <span className="h-1.5 w-1.5 rounded-full bg-[#D4D4CC]" />
+                  )}
+                </span>
               ))}
             </div>
+            {error && (
+              <p role="alert" className="mt-4 rounded-xl bg-[#FEF3F2] px-3.5 py-2 text-xs font-semibold text-[#C4271B]">
+                {error}
+              </p>
+            )}
           </div>
 
           <div className="mt-auto grid grid-cols-3 gap-3 pt-8">
@@ -913,6 +978,22 @@ export function OnboardingFlow({
               <span className="font-semibold text-[#111111]">✓ {t.notifOn}</span>
             </div>
           </div>
+
+          {signupRecoveryCode && (
+            <div className="mt-4 rounded-2xl border-2 border-[#111111] bg-[#FEF9C3] p-4 text-left">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-[#111111]">
+                {isId ? 'Kode Pemulihan PIN (Catat & Simpan!)' : 'PIN Recovery Code (Save Safely!)'}
+              </p>
+              <p className="mt-1 font-mono text-lg font-extrabold tracking-widest text-[#111111]">
+                {signupRecoveryCode}
+              </p>
+              <p className="mt-1 text-[11px] text-[#404040]">
+                {isId
+                  ? 'Gunakan kode ini jika suatu saat lupa PIN agar data lokal kamu tetap aman.'
+                  : 'Use this code if you ever forget your PIN so your local data stays safe.'}
+              </p>
+            </div>
+          )}
 
           <div className="mt-4 flex items-start gap-3 rounded-2xl bg-[#FEF9C3] p-4 text-left">
             <Sparkles className="mt-0.5 h-5 w-5 shrink-0 text-[#111111]" aria-hidden="true" />

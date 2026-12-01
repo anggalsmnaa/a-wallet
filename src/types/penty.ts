@@ -18,6 +18,9 @@ export interface PentyUser {
   username?: string;
   password?: string;
   fullName: string;
+  firstName?: string;
+  lastName?: string;
+  avatarUrl?: string;
   email?: string;
   phone?: string;
   pin: string;

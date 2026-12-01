@@ -183,9 +183,17 @@ export function HomeScreen({
           onClick={() => onGoTab('profile')}
           className="flex items-center gap-3 text-left"
         >
-          <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#FEF9C3] text-sm font-bold text-[#111111]">
-            {initials}
-          </span>
+          {user?.avatarUrl ? (
+            <img
+              src={user.avatarUrl}
+              alt={firstName}
+              className="h-11 w-11 rounded-full border border-[#E5E5E0] object-cover"
+            />
+          ) : (
+            <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#FEF9C3] text-sm font-bold text-[#111111]">
+              {initials}
+            </span>
+          )}
           <div>
             <p className="text-xs text-[#666666]">{t.greeting}</p>
             <h1 className="text-lg font-bold leading-tight text-[#111111]">{firstName}</h1>

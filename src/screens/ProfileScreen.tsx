@@ -2,6 +2,7 @@ import { useState } from 'react';
 import {
   AlertTriangle,
   Bell,
+  Camera,
   Check,
   ChevronRight,
   Copy,
@@ -9,15 +10,16 @@ import {
   FileSpreadsheet,
   FileText,
   Globe,
+  Lock,
   LogOut,
   Shield,
   SlidersHorizontal,
   Trash2,
   Upload,
   User as UserIcon,
-  UserPlus,
   Users,
   Wallet,
+  X,
 } from 'lucide-react';
 import type { AppCurrency, AppLanguage, PentyUser } from '../types/penty';
 import {
@@ -26,6 +28,7 @@ import {
   LANGUAGE_OPTIONS,
   useT,
 } from '../i18n/translations';
+import { compressAvatarImage } from '../utils/exportData';
 
 interface ProfileScreenProps {
   language: AppLanguage;
@@ -51,6 +54,15 @@ interface ProfileScreenProps {
 }
 
 const CURRENCIES: AppCurrency[] = ['IDR', 'USD', 'EUR', 'SGD', 'JPY', 'GBP', 'AMD'];
+
+function splitName(user: PentyUser | null): { first: string; last: string } {
+  if (user?.firstName !== undefined || user?.lastName !== undefined) {
+    return { first: user.firstName ?? '', last: user.lastName ?? '' };
+  }
+  const parts = (user?.fullName || '').trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return { first: '', last: '' };
+  return { first: parts[0], last: parts.slice(1).join(' ') };
+}
 
 export function ProfileScreen({
   language,
@@ -78,9 +90,16 @@ export function ProfileScreen({
   const isId = language === 'id';
   const numLocale = getNumberLocale(currency, language);
 
-  const [editing, setEditing] = useState(false);
-  const [nameDraft, setNameDraft] = useState(user?.fullName ?? '');
-  const [usernameDraft, setUsernameDraft] = useState(user?.username ?? '');
+  // Personal info modal state (first name, last name, avatar, locked username + change username flow)
+  const [personalInfoOpen, setPersonalInfoOpen] = useState(false);
+  const [firstNameDraft, setFirstNameDraft] = useState('');
+  const [lastNameDraft, setLastNameDraft] = useState('');
+  const [changeUsernameOpen, setChangeUsernameOpen] = useState(false);
+  const [prevUsernameInput, setPrevUsernameInput] = useState('');
+  const [verifyPasswordInput, setVerifyPasswordInput] = useState('');
+  const [newUsernameInput, setNewUsernameInput] = useState('');
+  const [usernameError, setUsernameError] = useState('');
+  const [usernameSavedMsg, setUsernameSavedMsg] = useState(false);
 
   // Change 6-digit PIN state
   const [pinEditorOpen, setPinEditorOpen] = useState(false);
@@ -89,9 +108,9 @@ export function ProfileScreen({
   const [pinError, setPinError] = useState('');
   const [pinSavedMsg, setPinSavedMsg] = useState(false);
 
-  // Join Family ID state
-  const [joinFamilyOpen, setJoinFamilyOpen] = useState(false);
-  const [familyCodeDraft, setFamilyCodeDraft] = useState('');
+  // Family connection via username state
+  const [familyOpen, setFamilyOpen] = useState(false);
+  const [familyUsernameDraft, setFamilyUsernameDraft] = useState('');
   const [familyError, setFamilyError] = useState('');
 
   // Monthly budget editor state
@@ -103,27 +122,113 @@ export function ProfileScreen({
 
   const [langPickerOpen, setLangPickerOpen] = useState(false);
   const [currPickerOpen, setCurrPickerOpen] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [copiedUsername, setCopiedUsername] = useState(false);
   const [confirmClearDemo, setConfirmClearDemo] = useState(false);
   const [confirmLogout, setConfirmLogout] = useState(false);
   const [confirmDeleteAcc, setConfirmDeleteAcc] = useState(false);
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
 
+  const openPersonalInfo = () => {
+    const { first, last } = splitName(user);
+    setFirstNameDraft(first);
+    setLastNameDraft(last);
+    setChangeUsernameOpen(false);
+    setPrevUsernameInput('');
+    setVerifyPasswordInput('');
+    setNewUsernameInput('');
+    setUsernameError('');
+    setUsernameSavedMsg(false);
+    setPersonalInfoOpen(true);
+  };
+
+  const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const dataUrl = await compressAvatarImage(file);
+      onUpdateUser({ avatarUrl: dataUrl });
+    } catch {
+      // Ignore invalid image
+    }
+    e.target.value = '';
+  };
+
+  const handleSavePersonalName = (e: React.FormEvent) => {
+    e.preventDefault();
+    const first = firstNameDraft.trim();
+    const last = lastNameDraft.trim();
+    const combined = [first, last].filter(Boolean).join(' ');
+    onUpdateUser({
+      firstName: first,
+      lastName: last,
+      fullName: combined || user?.username || user?.fullName || t.guestName,
+    });
+    setPersonalInfoOpen(false);
+  };
+
+  const handleChangeUsernameSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setUsernameError('');
+    const currentUsername = (user?.username || '').trim().toLowerCase();
+    const prevInput = prevUsernameInput.trim().replace(/^@+/, '').toLowerCase();
+    const nextInput = newUsernameInput.trim().replace(/^@+/, '');
+
+    if (!prevInput || prevInput !== currentUsername) {
+      setUsernameError(
+        isId ? 'Username sebelumnya tidak cocok.' : 'Previous username does not match.'
+      );
+      return;
+    }
+    if (user?.password) {
+      if (verifyPasswordInput !== user.password) {
+        setUsernameError(isId ? 'Password tidak cocok.' : 'Incorrect password.');
+        return;
+      }
+    } else if (verifyPasswordInput.length < 6) {
+      setUsernameError(t.errPasswordShort);
+      return;
+    }
+    if (nextInput.length < 3 || /\s/.test(nextInput)) {
+      setUsernameError(t.errUsernameInvalid);
+      return;
+    }
+    if (nextInput.toLowerCase() === currentUsername) {
+      setUsernameError(
+        isId ? 'Username baru harus berbeda dari sebelumnya.' : 'New username must be different.'
+      );
+      return;
+    }
+
+    onUpdateUser({ username: nextInput });
+    setChangeUsernameOpen(false);
+    setPrevUsernameInput('');
+    setVerifyPasswordInput('');
+    setNewUsernameInput('');
+    setUsernameSavedMsg(true);
+    setTimeout(() => setUsernameSavedMsg(false), 3000);
+  };
+
   const handleJoinFamilySubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setFamilyError('');
-    const clean = familyCodeDraft.trim().toUpperCase();
-    if (clean.length < 4) {
-      setFamilyError(isId ? 'Masukkan kode Family ID minimal 4 karakter.' : 'Enter a valid Family ID (min 4 chars).');
+    const clean = familyUsernameDraft.trim().replace(/^@+/, '').replace(/\s+/g, '').toLowerCase();
+    if (clean.length < 3) {
+      setFamilyError(
+        isId
+          ? 'Masukkan username keluarga minimal 3 karakter.'
+          : 'Enter a family username (min 3 chars).'
+      );
       return;
     }
-    if (user?.familyCode && clean === user.familyCode.toUpperCase()) {
-      setFamilyError(isId ? 'Ini adalah kode Family ID milikmu sendiri.' : 'That is your own Family ID.');
+    if (user?.username && clean === user.username.toLowerCase()) {
+      setFamilyError(
+        isId ? 'Tidak bisa menghubungkan dengan username milikmu sendiri.' : 'Cannot connect to your own username.'
+      );
       return;
     }
     onJoinFamily(clean);
-    setFamilyCodeDraft('');
-    setJoinFamilyOpen(false);
+    setFamilyUsernameDraft('');
+    setFamilyOpen(false);
   };
 
   const handleRestoreFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -188,21 +293,11 @@ export function ProfileScreen({
   const currentLangLabel =
     LANGUAGE_OPTIONS.find((l) => l.code === language)?.nativeName ?? 'Bahasa Indonesia';
 
-  const handleSaveEdit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const cleanUser = usernameDraft.trim().replace(/\s+/g, '');
-    onUpdateUser({
-      fullName: nameDraft.trim() || cleanUser || user?.fullName,
-      username: cleanUser || user?.username,
-    });
-    setEditing(false);
-  };
-
-  const handleCopyFamily = async () => {
-    if (!user?.familyCode) return;
-    await navigator.clipboard.writeText(user.familyCode);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+  const handleCopyUsername = async () => {
+    if (!user?.username) return;
+    await navigator.clipboard.writeText(`@${user.username}`);
+    setCopiedUsername(true);
+    setTimeout(() => setCopiedUsername(false), 2000);
   };
 
   return (
@@ -211,67 +306,35 @@ export function ProfileScreen({
         <h1 className="text-2xl font-bold text-[#111111]">{t.profileTitle}</h1>
       </header>
 
-      {/* User Card */}
-      <section className="rounded-2xl border border-[#E5E5E0] bg-white p-4">
-        {editing ? (
-          <form onSubmit={handleSaveEdit} className="space-y-3">
-            <input
-              type="text"
-              value={nameDraft}
-              onChange={(e) => setNameDraft(e.target.value)}
-              placeholder={t.fullName}
-              className="min-h-11 w-full rounded-xl border border-[#E5E5E0] bg-[#F7F7F5] px-3 outline-none focus-visible:border-[#111111]"
+      {/* Clickable User Card (No Edit button — clicking opens Personal Info, avatar supports photo) */}
+      <button
+        type="button"
+        onClick={openPersonalInfo}
+        className="flex w-full items-center justify-between gap-3 rounded-2xl border border-[#E5E5E0] bg-white p-4 text-left transition-colors hover:border-[#111111]"
+      >
+        <div className="flex items-center gap-3.5">
+          {user?.avatarUrl ? (
+            <img
+              src={user.avatarUrl}
+              alt={user.fullName || user.username || 'Avatar'}
+              className="h-14 w-14 shrink-0 rounded-full border border-[#E5E5E0] object-cover"
             />
-            <input
-              type="text"
-              value={usernameDraft}
-              onChange={(e) => setUsernameDraft(e.target.value)}
-              placeholder={t.username}
-              className="min-h-11 w-full rounded-xl border border-[#E5E5E0] bg-[#F7F7F5] px-3 outline-none focus-visible:border-[#111111]"
-            />
-            <div className="flex gap-2">
-              <button
-                type="submit"
-                className="min-h-10 flex-1 rounded-full bg-[#111111] text-xs font-semibold text-white"
-              >
-                {t.saveBtn}
-              </button>
-              <button
-                type="button"
-                onClick={() => setEditing(false)}
-                className="min-h-10 flex-1 rounded-full border border-[#E5E5E0] text-xs font-semibold text-[#666666]"
-              >
-                {t.cancelBtn}
-              </button>
+          ) : (
+            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#FEF9C3] text-lg font-bold text-[#111111]">
+              {initials}
             </div>
-          </form>
-        ) : (
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#FEF9C3] text-base font-bold text-[#111111]">
-                {initials}
-              </div>
-              <div>
-                <p className="font-bold text-[#111111]">{user?.fullName || user?.username || t.guestName}</p>
-                <p className="text-xs text-[#666666]">
-                  {user?.username ? `@${user.username}` : user?.phone || '@tallyo'}
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                setNameDraft(user?.fullName ?? '');
-                setUsernameDraft(user?.username ?? '');
-                setEditing(true);
-              }}
-              className="rounded-full bg-[#FEF9C3] px-3.5 py-1.5 text-xs font-semibold text-[#111111]"
-            >
-              {t.editBtn}
-            </button>
+          )}
+          <div className="min-w-0">
+            <p className="truncate font-bold text-[#111111]">
+              {user?.fullName || user?.username || t.guestName}
+            </p>
+            <p className="truncate text-xs text-[#666666]">
+              {user?.username ? `@${user.username}` : '@tallyo'}
+            </p>
           </div>
-        )}
-      </section>
+        </div>
+        <ChevronRight className="h-5 w-5 shrink-0 text-[#666666]" aria-hidden="true" />
+      </button>
 
       {/* 3 Stats Row (Penty) */}
       <section className="grid grid-cols-3 gap-2.5 text-center">
@@ -299,8 +362,8 @@ export function ProfileScreen({
         <div className="divide-y divide-[#E5E5E0] rounded-2xl border border-[#E5E5E0] bg-white">
           <button
             type="button"
-            onClick={() => setEditing(true)}
-            className="flex min-h-13 w-full items-center justify-between px-4 text-left"
+            onClick={openPersonalInfo}
+            className="flex min-h-13 w-full items-center justify-between px-4 text-left hover:bg-[#F7F7F5]"
           >
             <span className="flex items-center gap-3 text-sm font-medium text-[#111111]">
               <UserIcon className="h-4 w-4 text-[#111111]" aria-hidden="true" />
@@ -375,102 +438,114 @@ export function ProfileScreen({
             </form>
           )}
 
-          {user?.familyCode && (
-            <>
-              <button
-                type="button"
-                onClick={handleCopyFamily}
-                className="flex min-h-13 w-full items-center justify-between px-4 text-left"
-              >
-                <span className="flex items-center gap-3 text-sm font-medium text-[#111111]">
-                  <Users className="h-4 w-4 text-[#111111]" aria-hidden="true" />
-                  Family ID
+          {/* Family Connection via Username only (no Family ID) */}
+          <button
+            type="button"
+            onClick={() => {
+              setFamilyError('');
+              setFamilyOpen((o) => !o);
+            }}
+            className="flex min-h-13 w-full items-center justify-between px-4 text-left hover:bg-[#F7F7F5]"
+          >
+            <span className="flex items-center gap-3 text-sm font-medium text-[#111111]">
+              <Users className="h-4 w-4 text-[#111111]" aria-hidden="true" />
+              {isId ? 'Koneksi Keluarga' : 'Family Connection'}
+            </span>
+            <span className="flex items-center gap-1 text-xs font-semibold text-[#666666]">
+              {user?.joinedFamilyCode ? (
+                <span className="rounded-full bg-[#FEF9C3] px-2.5 py-0.5 font-bold text-[#111111]">
+                  @{user.joinedFamilyCode.replace(/^@+/, '')}
                 </span>
-                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#111111]">
-                  {user.familyCode}
-                  {copied ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : <Copy className="h-3.5 w-3.5" aria-hidden="true" />}
-                </span>
-              </button>
+              ) : (
+                <span>{isId ? 'Belum terhubung' : 'Not connected'}</span>
+              )}
+              <ChevronRight className="h-4 w-4" aria-hidden="true" />
+            </span>
+          </button>
 
-              <button
-                type="button"
-                onClick={() => {
-                  setFamilyError('');
-                  setJoinFamilyOpen((o) => !o);
-                }}
-                className="flex min-h-13 w-full items-center justify-between px-4 text-left"
-              >
-                <span className="flex items-center gap-3 text-sm font-medium text-[#111111]">
-                  <UserPlus className="h-4 w-4 text-[#111111]" aria-hidden="true" />
-                  {isId ? 'Gabung Family ID' : 'Join Family ID'}
-                </span>
-                <span className="flex items-center gap-1 text-xs font-semibold text-[#666666]">
-                  {user.joinedFamilyCode ? (
-                    <span className="rounded-full bg-[#FEF9C3] px-2.5 py-0.5 font-bold text-[#111111]">
-                      {user.joinedFamilyCode}
-                    </span>
-                  ) : (
-                    <span>{isId ? 'Belum terhubung' : 'Not joined'}</span>
-                  )}
-                  <ChevronRight className="h-4 w-4" aria-hidden="true" />
-                </span>
-              </button>
-
-              {joinFamilyOpen && (
-                <div className="space-y-3 bg-[#F7F7F5] px-4 py-3.5">
-                  {user.joinedFamilyCode ? (
-                    <div className="flex items-center justify-between gap-2">
-                      <div>
-                        <p className="text-xs font-bold text-[#111111]">
-                          {isId ? 'Terhubung ke grup keluarga' : 'Connected to family group'}
-                        </p>
-                        <p className="text-xs text-[#666666]">{user.joinedFamilyCode}</p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onLeaveFamily();
-                          setJoinFamilyOpen(false);
-                        }}
-                        className="rounded-full border border-[#C4271B]/30 bg-[#FEF3F2] px-3.5 py-1.5 text-xs font-semibold text-[#C4271B]"
-                      >
-                        {isId ? 'Keluar grup' : 'Leave group'}
-                      </button>
-                    </div>
-                  ) : (
-                    <form onSubmit={handleJoinFamilySubmit} className="space-y-2.5">
-                      <input
-                        type="text"
-                        value={familyCodeDraft}
-                        onChange={(e) => setFamilyCodeDraft(e.target.value.toUpperCase())}
-                        placeholder={isId ? 'Masukkan kode Family ID (mis. FAM-8X2K)' : 'Enter Family ID code (e.g. FAM-8X2K)'}
-                        className="min-h-11 w-full rounded-xl border border-[#E5E5E0] bg-white px-3 text-sm font-semibold uppercase outline-none focus-visible:border-[#111111]"
-                      />
-                      {familyError && (
-                        <p role="alert" className="text-xs font-semibold text-[#C4271B]">
-                          {familyError}
-                        </p>
-                      )}
-                      <div className="flex gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setJoinFamilyOpen(false)}
-                          className="min-h-10 flex-1 rounded-full border border-[#E5E5E0] bg-white text-xs font-semibold text-[#666666]"
-                        >
-                          {t.cancelBtn}
-                        </button>
-                        <button
-                          type="submit"
-                          className="min-h-10 flex-1 rounded-full bg-[#111111] text-xs font-semibold text-white"
-                        >
-                          {isId ? 'Gabung' : 'Join'}
-                        </button>
-                      </div>
-                    </form>
-                  )}
+          {familyOpen && (
+            <div className="space-y-3 bg-[#F7F7F5] px-4 py-3.5">
+              {user?.username && (
+                <div className="flex items-center justify-between rounded-xl border border-[#E5E5E0] bg-white px-3 py-2.5">
+                  <div>
+                    <p className="text-[11px] text-[#666666]">
+                      {isId ? 'Username kamu (bagikan ke keluarga)' : 'Your username (share with family)'}
+                    </p>
+                    <p className="text-xs font-bold text-[#111111]">@{user.username}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleCopyUsername}
+                    className="inline-flex items-center gap-1 rounded-full bg-[#FEF9C3] px-3 py-1 text-xs font-semibold text-[#111111]"
+                  >
+                    {copiedUsername ? (
+                      <>
+                        <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                        {isId ? 'Tersalin' : 'Copied'}
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                        {isId ? 'Salin' : 'Copy'}
+                      </>
+                    )}
+                  </button>
                 </div>
               )}
-            </>
+
+              {user?.joinedFamilyCode ? (
+                <div className="flex items-center justify-between gap-2 rounded-xl border border-[#E5E5E0] bg-white px-3 py-2.5">
+                  <div>
+                    <p className="text-xs font-bold text-[#111111]">
+                      {isId ? 'Terhubung dengan akun keluarga' : 'Connected with family account'}
+                    </p>
+                    <p className="text-xs text-[#666666]">
+                      @{user.joinedFamilyCode.replace(/^@+/, '')}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onLeaveFamily();
+                      setFamilyOpen(false);
+                    }}
+                    className="rounded-full border border-[#C4271B]/30 bg-[#FEF3F2] px-3.5 py-1.5 text-xs font-semibold text-[#C4271B]"
+                  >
+                    {isId ? 'Putuskan' : 'Disconnect'}
+                  </button>
+                </div>
+              ) : (
+                <form onSubmit={handleJoinFamilySubmit} className="space-y-2.5">
+                  <input
+                    type="text"
+                    value={familyUsernameDraft}
+                    onChange={(e) => setFamilyUsernameDraft(e.target.value)}
+                    placeholder={isId ? 'Masukkan username keluarga (mis. @budi123)' : 'Enter family username (e.g. @budi123)'}
+                    className="min-h-11 w-full rounded-xl border border-[#E5E5E0] bg-white px-3 text-sm outline-none focus-visible:border-[#111111]"
+                  />
+                  {familyError && (
+                    <p role="alert" className="text-xs font-semibold text-[#C4271B]">
+                      {familyError}
+                    </p>
+                  )}
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setFamilyOpen(false)}
+                      className="min-h-10 flex-1 rounded-full border border-[#E5E5E0] bg-white text-xs font-semibold text-[#666666]"
+                    >
+                      {t.cancelBtn}
+                    </button>
+                    <button
+                      type="submit"
+                      className="min-h-10 flex-1 rounded-full bg-[#111111] text-xs font-semibold text-white"
+                    >
+                      {isId ? 'Hubungkan' : 'Connect'}
+                    </button>
+                  </div>
+                </form>
+              )}
+            </div>
           )}
         </div>
       </section>
@@ -820,6 +895,202 @@ export function ProfileScreen({
           <Trash2 className="h-4 w-4" aria-hidden="true" />
           {isId ? 'Hapus Akun & Semua Data' : 'Delete Account & All Data'}
         </button>
+      )}
+      {/* Personal Information Modal (Avatar, First/Last Name, Locked Username + Verified Change Username) */}
+      {personalInfoOpen && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-4 pb-24 sm:items-center sm:pb-4">
+          <div className="max-h-[84dvh] w-full max-w-lg overflow-y-auto rounded-3xl bg-white p-5">
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-bold text-[#111111]">{t.personalInfo}</h2>
+              <button
+                type="button"
+                onClick={() => setPersonalInfoOpen(false)}
+                aria-label={t.closeAria}
+                className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-[#F7F7F5]"
+              >
+                <X className="h-5 w-5" aria-hidden="true" />
+              </button>
+            </div>
+
+            {/* Profile Photo Uploader */}
+            <div className="mt-4 flex flex-col items-center gap-2.5">
+              <div className="relative">
+                {user?.avatarUrl ? (
+                  <img
+                    src={user.avatarUrl}
+                    alt={user.fullName || 'Avatar'}
+                    className="h-20 w-20 rounded-full border-2 border-[#111111] object-cover"
+                  />
+                ) : (
+                  <div className="flex h-20 w-20 items-center justify-center rounded-full bg-[#FEF9C3] text-2xl font-bold text-[#111111]">
+                    {initials}
+                  </div>
+                )}
+                <label className="absolute bottom-0 right-0 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-[#111111] text-[#FACC15] shadow hover:bg-[#222222]">
+                  <Camera className="h-4 w-4" aria-hidden="true" />
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handleAvatarChange}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+              <div className="flex items-center gap-3">
+                <label className="cursor-pointer text-xs font-semibold text-[#111111] underline decoration-[#FACC15] decoration-2 underline-offset-4">
+                  {isId ? 'Ganti foto profil' : 'Change profile photo'}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handleAvatarChange}
+                    className="hidden"
+                  />
+                </label>
+                {user?.avatarUrl && (
+                  <button
+                    type="button"
+                    onClick={() => onUpdateUser({ avatarUrl: undefined })}
+                    className="text-xs font-semibold text-[#C4271B]"
+                  >
+                    {isId ? 'Hapus foto' : 'Remove photo'}
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* First Name & Last Name Form */}
+            <form onSubmit={handleSavePersonalName} className="mt-5 space-y-3.5">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="pi-first-name" className="mb-1 block text-xs font-semibold text-[#666666]">
+                    {isId ? 'Nama depan' : 'First name'}
+                  </label>
+                  <input
+                    id="pi-first-name"
+                    type="text"
+                    required
+                    value={firstNameDraft}
+                    onChange={(e) => setFirstNameDraft(e.target.value)}
+                    placeholder={isId ? 'Nama depan' : 'First name'}
+                    className="min-h-11 w-full rounded-xl border border-[#E5E5E0] bg-[#F7F7F5] px-3.5 text-sm outline-none focus-visible:border-[#111111] focus-visible:bg-white"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="pi-last-name" className="mb-1 block text-xs font-semibold text-[#666666]">
+                    {isId ? 'Nama belakang' : 'Last name'}
+                  </label>
+                  <input
+                    id="pi-last-name"
+                    type="text"
+                    value={lastNameDraft}
+                    onChange={(e) => setLastNameDraft(e.target.value)}
+                    placeholder={isId ? 'Nama belakang (opsional)' : 'Last name (optional)'}
+                    className="min-h-11 w-full rounded-xl border border-[#E5E5E0] bg-[#F7F7F5] px-3.5 text-sm outline-none focus-visible:border-[#111111] focus-visible:bg-white"
+                  />
+                </div>
+              </div>
+
+              {/* Locked Username Display + Verified Change Username Link */}
+              <div className="rounded-2xl border border-[#E5E5E0] bg-[#F7F7F5] p-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <p className="text-[11px] font-semibold text-[#666666]">{t.username}</p>
+                    <p className="mt-0.5 flex items-center gap-1.5 text-sm font-bold text-[#111111]">
+                      <Lock className="h-3.5 w-3.5 text-[#666666]" aria-hidden="true" />
+                      @{user?.username || 'tallyo'}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setUsernameError('');
+                      setPrevUsernameInput('');
+                      setVerifyPasswordInput('');
+                      setNewUsernameInput('');
+                      setChangeUsernameOpen((o) => !o);
+                    }}
+                    className="text-xs font-semibold text-[#111111] underline decoration-[#FACC15] decoration-2 underline-offset-4"
+                  >
+                    {isId ? 'Ganti username' : 'Change username'}
+                  </button>
+                </div>
+                <p className="mt-1.5 text-[11px] text-[#666666]">
+                  {isId
+                    ? 'Username tetap sejak pendaftaran. Untuk mengganti, verifikasi username sebelumnya dan password.'
+                    : 'Username is fixed at signup. Verify your previous username and password to change it.'}
+                </p>
+                {usernameSavedMsg && (
+                  <p className="mt-2 rounded-lg bg-[#FEF9C3] px-2.5 py-1.5 text-xs font-semibold text-[#111111]">
+                    {isId ? 'Username berhasil diperbarui!' : 'Username updated successfully!'}
+                  </p>
+                )}
+              </div>
+
+              <button
+                type="submit"
+                className="min-h-12 w-full rounded-full bg-[#111111] text-sm font-semibold text-white hover:bg-[#222222]"
+              >
+                {t.saveBtn}
+              </button>
+            </form>
+
+            {/* Verified Change Username Sub-Form */}
+            {changeUsernameOpen && (
+              <form
+                onSubmit={handleChangeUsernameSubmit}
+                className="mt-4 space-y-3 rounded-2xl border border-[#111111]/20 bg-[#F7F7F5] p-4"
+              >
+                <p className="text-xs font-bold text-[#111111]">
+                  {isId ? 'Verifikasi Ganti Username' : 'Verify Username Change'}
+                </p>
+                <input
+                  type="text"
+                  required
+                  value={prevUsernameInput}
+                  onChange={(e) => setPrevUsernameInput(e.target.value)}
+                  placeholder={isId ? 'Username sebelumnya' : 'Previous username'}
+                  className="min-h-11 w-full rounded-xl border border-[#E5E5E0] bg-white px-3 text-sm outline-none focus-visible:border-[#111111]"
+                />
+                <input
+                  type="password"
+                  required
+                  value={verifyPasswordInput}
+                  onChange={(e) => setVerifyPasswordInput(e.target.value)}
+                  placeholder={isId ? 'Password akun saat ini' : 'Current account password'}
+                  className="min-h-11 w-full rounded-xl border border-[#E5E5E0] bg-white px-3 text-sm outline-none focus-visible:border-[#111111]"
+                />
+                <input
+                  type="text"
+                  required
+                  value={newUsernameInput}
+                  onChange={(e) => setNewUsernameInput(e.target.value)}
+                  placeholder={isId ? 'Username baru (tanpa spasi)' : 'New username (no spaces)'}
+                  className="min-h-11 w-full rounded-xl border border-[#E5E5E0] bg-white px-3 text-sm outline-none focus-visible:border-[#111111]"
+                />
+                {usernameError && (
+                  <p role="alert" className="text-xs font-semibold text-[#C4271B]">
+                    {usernameError}
+                  </p>
+                )}
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setChangeUsernameOpen(false)}
+                    className="min-h-10 flex-1 rounded-full border border-[#E5E5E0] bg-white text-xs font-semibold text-[#666666]"
+                  >
+                    {t.cancelBtn}
+                  </button>
+                  <button
+                    type="submit"
+                    className="min-h-10 flex-1 rounded-full bg-[#FACC15] text-xs font-bold text-[#111111]"
+                  >
+                    {isId ? 'Konfirmasi Ganti' : 'Confirm Change'}
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
       )}
     </div>
   );

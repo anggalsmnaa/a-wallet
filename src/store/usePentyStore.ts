@@ -320,8 +320,8 @@ export function usePentyStore() {
     }));
   }, []);
 
-  const joinFamily = useCallback((code: string) => {
-    const clean = code.trim().toUpperCase();
+  const joinFamily = useCallback((usernameInput: string) => {
+    const clean = usernameInput.trim().replace(/^@+/, '').replace(/\s+/g, '').toLowerCase();
     if (!clean) return;
     setState((prev) => ({
       ...prev,

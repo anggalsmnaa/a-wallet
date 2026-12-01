@@ -1,0 +1,962 @@
+rules_version = '2';
+
+// =============================================================================
+// Tallyo Personal & Family Finance — Cloud Firestore Security Rules
+// =============================================================================
+//
+// Assumed Data Model
+// =============================================================================
+//
+// 1. Collection: users/{uid}
+//    Document ID: Firebase Auth UID
+//    Access: Strictly owner-only (read/write by request.auth.uid == uid).
+//    Fields:
+//      - uid: string (optional, must equal {uid}, immutable)
+//      - displayName: string (optional, 1..100 chars)
+//      - fullName: string (optional, 0..100 chars)
+//      - firstName: string (optional, 0..60 chars)
+//      - lastName: string (optional, 0..60 chars)
+//      - username: string (optional, 0..50 chars)
+//      - email: string (optional, valid email, <= 254 chars)
+//      - phone: string (optional, 0..30 chars)
+//      - avatarUrl: string | null (optional, https/http URL or compressed image data URL)
+//      - language: string (optional, 'id'|'en'|'fr'|'de'|'es')
+//      - currency: string (optional, ISO 4217 3-letter code)
+//      - familyId: string | null (optional, valid ID)
+//      - familyIds: list<string> (optional, <= 20 entries)
+//      - activeBook: string (optional, 'personal'|'family'|'child')
+//      - monthlyBudget: number (optional, 0..1e15)
+//      - hideBalances: bool (optional)
+//      - notificationsEnabled: bool (optional)
+//      - biometricsEnabled: bool (optional)
+//      - onboardingDone: bool (optional)
+//      - memberSince: string (optional, 0..50 chars)
+//      - createdAt: int | timestamp (optional, immutable if set)
+//      - updatedAt: int | timestamp (optional)
+//
+// 2. Subcollection: users/{uid}/private/{docId}
+//    Document ID: Personal Book document ID (e.g., personalBook, wallets, transactions, goals, bills)
+//    Access: Strictly owner-only (zero access for any other user, even family admins).
+//    Fields: Bounded Personal Book payload (max 50 top-level keys, bounded arrays/strings).
+//
+// 3. Collection: familyInvites/{inviteCode}
+//    Document ID: Invite code (4..32 alphanumeric/hyphen chars)
+//    Access: Authenticated `get` only (`list` denied); create/update/delete by active family admin.
+//    Fields:
+//      - code: string (required, == {inviteCode}, 4..32 chars, immutable)
+//      - familyId: string (required, valid ID, immutable)
+//      - familyName: string (required, 1..100 chars)
+//      - defaultRole: string (required, 'admin'|'adult'|'child')
+//      - createdBy: string (required, == request.auth.uid on create, immutable)
+//      - createdAt: int (required, > 0, immutable)
+//      - expiresAt: int (required, > createdAt && <= createdAt + 172800000 [48h cap])
+//      - active: bool (required)
+//
+// 4. Collection: families/{familyId}
+//    Document ID: Family ID (valid ID)
+//    Access: Active members `get` only (`list` denied); authenticated `create`;
+//            `admin` update/delete; `adult` update ONLY budget/threshold fields.
+//    Fields:
+//      - name: string (required, 1..100 chars)
+//      - createdBy: string (required, == request.auth.uid on create, immutable)
+//      - createdAt: int (required, > 0, immutable)
+//      - currency: string (required, 3-letter uppercase ISO code)
+//      - familyMonthlyBudget: number (required, 0..1e15)
+//      - bigExpenseThreshold: number (required, 0..1e15)
+//
+// 5. Subcollection: families/{familyId}/members/{memberUid}
+//    Document ID: Member Firebase Auth UID
+//    Access: Active members read all members (and owner can `get` own doc);
+//            creator bootstrap or active admin `create`;
+//            active admin `update` OR self-update displayName/username/avatarUrl only;
+//            active admin `delete` OR self-delete to leave family.
+//    Fields:
+//      - uid: string (required, == {memberUid}, immutable)
+//      - displayName: string (required, 1..100 chars)
+//      - username: string (required, 0..50 chars)
+//      - email: string (required, valid email, <= 254 chars)
+//      - avatarUrl: string | null (optional, valid avatar URL)
+//      - role: string (required, 'admin'|'adult'|'child')
+//      - status: string (required, 'active')
+//      - joinedAt: int (required, > 0, immutable)
+//      - approvedBy: string (required, 1..128 chars, immutable)
+//      - allowanceLimit: number | null (optional, 0..1e15)
+//
+// 6. Subcollection: families/{familyId}/joinRequests/{requesterUid}
+//    Document ID: Requester Firebase Auth UID
+//    Access: Requester or active admin `read`; requester `create` with valid active
+//            non-expired invite matching familyId & defaultRole; active admin `update`
+//            (pending -> approved|rejected); active admin `delete` or requester cancel while pending.
+//    Fields:
+//      - uid: string (required, == {requesterUid}, immutable)
+//      - displayName: string (required, 1..100 chars, immutable)
+//      - username: string (required, 0..50 chars, immutable)
+//      - email: string (required, valid email, <= 254 chars, immutable)
+//      - inviteCode: string (required, 4..32 chars, immutable)
+//      - requestedRole: string (required, 'admin'|'adult'|'child', == invite.defaultRole on create)
+//      - status: string (required, 'pending'|'approved'|'rejected')
+//      - createdAt: int (required, > 0, immutable)
+//
+// 7. Subcollection: families/{familyId}/wallets/{walletId}
+//    Access: Active admin/adult full CRUD; active child `read` ONLY own child wallets.
+//    Fields:
+//      - bookType: string (required, 'family'|'child', immutable)
+//      - childUid: string | null (required non-empty if 'child', null if 'family', immutable)
+//      - name: string (required, 1..80 chars)
+//      - type: string (required, 'cash'|'bank'|'ewallet'|'credit')
+//      - initialBalance: number (required, -1e15..1e15)
+//      - color: string (required, 1..30 chars)
+//      - createdAt: int (optional, > 0, immutable if set)
+//
+// 8. Subcollection: families/{familyId}/transactions/{txId}
+//    Access: Active admin/adult full CRUD; active child `read` family + own child txs,
+//            `create` ONLY own child expense txs, NO update/delete.
+//    Fields:
+//      - bookType: string (required, 'family'|'child', immutable)
+//      - childUid: string | null (required non-empty if 'child', null if 'family', immutable)
+//      - type: string (required, 'expense'|'income'|'transfer')
+//      - amount: number (required, > 0 && <= 1e15)
+//      - categoryId: string (required, 0..64 chars)
+//      - walletId: string (required, 1..128 chars)
+//      - toWalletId: string | null (optional; required non-empty != walletId for transfers)
+//      - note: string (required, 0..500 chars)
+//      - date: string (required, YYYY-MM-DD)
+//      - time: string (required, HH:mm or HH:mm:ss)
+//      - createdAt: int (required, > 0, immutable)
+//      - createdByUid: string (required, == request.auth.uid on create, immutable)
+//      - createdByName: string (required, 1..100 chars)
+//
+// 9. Subcollection: families/{familyId}/goals/{goalId}
+//    Access: Active admin/adult full CRUD; active child `read` family + own child goals.
+//    Fields:
+//      - bookType: string (required, 'family'|'child', immutable)
+//      - childUid: string | null (required non-empty if 'child', null if 'family', immutable)
+//      - name: string (required, 1..100 chars)
+//      - targetAmount: number (required, > 0 && <= 1e15)
+//      - savedAmount: number (required, >= 0 && <= 1e15)
+//      - deadline: string | null (optional, 0..50 chars)
+//      - color: string (required, 1..30 chars)
+//      - icon: string (required, 1..30 chars)
+//      - deposits: list<map> (required, <= 200 items, boundary entries validated)
+//      - createdAt: int (optional, > 0, immutable if set)
+//
+// 10. Subcollection: families/{familyId}/moneyRequests/{reqId}
+//     Access: Active admin/adult `read` all & `update` (pending -> approved|rejected);
+//             active child `read` own; active member `create` own pending request;
+//             active admin `delete` OR requester `delete` while pending.
+//     Fields:
+//       - childUid: string (required, == request.auth.uid on create, immutable)
+//       - childName: string (required, 1..100 chars, immutable)
+//       - amount: number (required, > 0 && <= 1e15, immutable)
+//       - reason: string (required, 1..300 chars, immutable)
+//       - status: string (required, 'pending'|'approved'|'rejected')
+//       - createdAt: int (required, > 0, immutable)
+//       - resolvedByUid: string | null (optional on pending; == request.auth.uid on resolve)
+//       - resolvedByName: string | null (optional on pending; 1..100 chars on resolve)
+//       - resolvedAt: int | null (optional on pending; > 0 on resolve)
+//
+// 11. Subcollection: families/{familyId}/alerts/{alertId}
+//     Access: Active admin/adult `read` all; active child `read` where targetUid == auth.uid;
+//             active member `create` with actorUid == auth.uid;
+//             readable active member `update` ONLY readBy (adding own UID only);
+//             active admin `delete`.
+//     Fields:
+//       - kind: string (required, 'big_expense'|'money_request'|'join_request'|'goal_deposit', immutable)
+//       - title: string (required, 1..120 chars, immutable)
+//       - body: string (required, 1..500 chars, immutable)
+//       - amount: number | null (optional, 0..1e15, immutable)
+//       - actorUid: string (required, == request.auth.uid on create, immutable)
+//       - actorName: string (required, 1..100 chars, immutable)
+//       - targetUid: string | null (optional, 1..128 chars, immutable)
+//       - createdAt: int (required, > 0, immutable)
+//       - readBy: list<string> (required, <= 50 items)
+//
+// =============================================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // =========================================================================
+    // Core Auth & Ownership Helpers
+    // =========================================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isAuthenticated() && request.auth.uid == uid;
+    }
+
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) ||
+             request.resource.data.uid == request.auth.uid;
+    }
+
+    function uidNotModified() {
+      return !('uid' in request.resource.data) ||
+             request.resource.data.uid == resource.data.uid;
+    }
+
+    // =========================================================================
+    // Generic Field, Type & Bounds Helpers
+    // =========================================================================
+
+    function hasRequiredFields(data, fields) {
+      return data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidOptionalString(data, field, minLen, maxLen) {
+      return !(field in data) ||
+             data[field] == null ||
+             isValidString(data[field], minLen, maxLen);
+    }
+
+    function isValidId(val) {
+      return val is string &&
+             val.size() >= 1 &&
+             val.size() <= 128 &&
+             val.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    function isValidInviteCode(val) {
+      return val is string &&
+             val.size() >= 4 &&
+             val.size() <= 32 &&
+             val.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    function isValidEmail(email) {
+      return email is string &&
+             email.size() >= 3 &&
+             email.size() <= 254 &&
+             email.matches('^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$');
+    }
+
+    function isValidAvatarUrl(url) {
+      return url is string && (
+        (url.size() <= 2048 && (url.matches('^https://.*') || url.matches('^http://.*'))) ||
+        (url.size() <= 150000 && url.matches('^data:image/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$'))
+      );
+    }
+
+    function isValidOptionalAvatarUrl(data, field) {
+      return !(field in data) ||
+             data[field] == null ||
+             isValidAvatarUrl(data[field]);
+    }
+
+    function isValidAmount(val) {
+      return val is number && val > 0 && val <= 1000000000000000;
+    }
+
+    function isValidNonNegativeNumber(val) {
+      return val is number && val >= 0 && val <= 1000000000000000;
+    }
+
+    function isValidSignedBalance(val) {
+      return val is number && val >= -1000000000000000 && val <= 1000000000000000;
+    }
+
+    function isValidEpochMs(val) {
+      return val is int && val > 0;
+    }
+
+    function isValidOptionalEpochMsOrTimestamp(data, field) {
+      return !(field in data) ||
+             data[field] == null ||
+             (data[field] is int && data[field] > 0) ||
+             (data[field] is timestamp);
+    }
+
+    function isValidRole(role) {
+      return role in ['admin', 'adult', 'child'];
+    }
+
+    function isValidCurrency(currency) {
+      return currency is string && currency.matches('^[A-Z]{3}$');
+    }
+
+    function isValidDateYmd(dateStr) {
+      return dateStr is string && dateStr.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isValidTimeHm(timeStr) {
+      return timeStr is string && timeStr.matches('^\\d{2}:\\d{2}(:\\d{2})?$');
+    }
+
+    // Validates consistent bookType <-> childUid pairing for family/child resources
+    function isValidBookScope(data) {
+      return (data.bookType == 'family' && (!('childUid' in data) || data.childUid == null)) ||
+             (data.bookType == 'child' && ('childUid' in data) && isValidId(data.childUid));
+    }
+
+    // =========================================================================
+    // Family Membership & RBAC Helpers
+    // =========================================================================
+
+    function familyDocPath(familyId) {
+      return /databases/$(database)/documents/families/$(familyId);
+    }
+
+    function memberDocPath(familyId, uid) {
+      return /databases/$(database)/documents/families/$(familyId)/members/$(uid);
+    }
+
+    function familyExists(familyId) {
+      return isValidId(familyId) && exists(familyDocPath(familyId));
+    }
+
+    function isFamilyMember(familyId) {
+      return isAuthenticated() &&
+             isValidId(familyId) &&
+             exists(memberDocPath(familyId, request.auth.uid)) &&
+             get(memberDocPath(familyId, request.auth.uid)).data.status == 'active';
+    }
+
+    function getMemberRole(familyId) {
+      return get(memberDocPath(familyId, request.auth.uid)).data.role;
+    }
+
+    function isFamilyAdmin(familyId) {
+      return isFamilyMember(familyId) && getMemberRole(familyId) == 'admin';
+    }
+
+    function isFamilyAdult(familyId) {
+      return isFamilyMember(familyId) && getMemberRole(familyId) == 'adult';
+    }
+
+    function isFamilyAdultOrAdmin(familyId) {
+      return isFamilyMember(familyId) && getMemberRole(familyId) in ['admin', 'adult'];
+    }
+
+    function isFamilyChild(familyId) {
+      return isFamilyMember(familyId) && getMemberRole(familyId) == 'child';
+    }
+
+    // Verifies that an invite code exists, is active, is not expired, belongs
+    // to familyId, and matches the requester's requestedRole (prevents role escalation).
+    function isValidActiveInviteForJoin(inviteCode, familyId, requestedRole) {
+      let invitePath = /databases/$(database)/documents/familyInvites/$(inviteCode);
+      return isValidInviteCode(inviteCode) &&
+             exists(invitePath) &&
+             get(invitePath).data.familyId == familyId &&
+             get(invitePath).data.active == true &&
+             get(invitePath).data.expiresAt > request.time.toMillis() &&
+             get(invitePath).data.defaultRole == requestedRole;
+    }
+
+    // =========================================================================
+    // Domain Validators (Mandatory in BOTH create and update rules)
+    // =========================================================================
+
+    function isValidUserProfile(data, uid) {
+      return hasOnlyAllowedFields(data, [
+               'uid', 'displayName', 'fullName', 'firstName', 'lastName',
+               'username', 'email', 'phone', 'avatarUrl', 'language',
+               'currency', 'familyId', 'familyIds', 'activeBook',
+               'monthlyBudget', 'hideBalances', 'notificationsEnabled',
+               'biometricsEnabled', 'onboardingDone', 'memberSince',
+               'createdAt', 'updatedAt'
+             ]) &&
+             (!('uid' in data) || data.uid == uid) &&
+             isValidOptionalString(data, 'displayName', 1, 100) &&
+             isValidOptionalString(data, 'fullName', 0, 100) &&
+             isValidOptionalString(data, 'firstName', 0, 60) &&
+             isValidOptionalString(data, 'lastName', 0, 60) &&
+             isValidOptionalString(data, 'username', 0, 50) &&
+             (!('email' in data) || data.email == null || isValidEmail(data.email)) &&
+             isValidOptionalString(data, 'phone', 0, 30) &&
+             isValidOptionalAvatarUrl(data, 'avatarUrl') &&
+             (!('language' in data) || data.language in ['id', 'en', 'fr', 'de', 'es']) &&
+             (!('currency' in data) || isValidCurrency(data.currency)) &&
+             (!('familyId' in data) || data.familyId == null || isValidId(data.familyId)) &&
+             (!('familyIds' in data) || (data.familyIds is list && data.familyIds.size() <= 20)) &&
+             (!('activeBook' in data) || data.activeBook in ['personal', 'family', 'child']) &&
+             (!('monthlyBudget' in data) || isValidNonNegativeNumber(data.monthlyBudget)) &&
+             (!('hideBalances' in data) || data.hideBalances is bool) &&
+             (!('notificationsEnabled' in data) || data.notificationsEnabled is bool) &&
+             (!('biometricsEnabled' in data) || data.biometricsEnabled is bool) &&
+             (!('onboardingDone' in data) || data.onboardingDone is bool) &&
+             isValidOptionalString(data, 'memberSince', 0, 50) &&
+             isValidOptionalEpochMsOrTimestamp(data, 'createdAt') &&
+             isValidOptionalEpochMsOrTimestamp(data, 'updatedAt');
+    }
+
+    function isValidPrivateDoc(data, uid) {
+      return data is map &&
+             data.keys().size() >= 1 &&
+             data.keys().size() <= 50 &&
+             (!('uid' in data) || data.uid == uid) &&
+             (!('wallets' in data) || (data.wallets is list && data.wallets.size() <= 100)) &&
+             (!('transactions' in data) || (data.transactions is list && data.transactions.size() <= 5000)) &&
+             (!('goals' in data) || (data.goals is list && data.goals.size() <= 100)) &&
+             (!('bills' in data) || (data.bills is list && data.bills.size() <= 200)) &&
+             (!('categories' in data) || (data.categories is list && data.categories.size() <= 100)) &&
+             (!('ledgers' in data) || (data.ledgers is list && data.ledgers.size() <= 50)) &&
+             isValidOptionalString(data, 'name', 0, 120) &&
+             isValidOptionalString(data, 'note', 0, 500) &&
+             (!('monthlyBudget' in data) || isValidNonNegativeNumber(data.monthlyBudget)) &&
+             (!('hideBalances' in data) || data.hideBalances is bool) &&
+             isValidOptionalEpochMsOrTimestamp(data, 'createdAt') &&
+             isValidOptionalEpochMsOrTimestamp(data, 'updatedAt');
+    }
+
+    function isValidFamilyInvite(data, inviteCode) {
+      return hasRequiredFields(data, [
+               'code', 'familyId', 'familyName', 'defaultRole',
+               'createdBy', 'createdAt', 'expiresAt', 'active'
+             ]) &&
+             hasOnlyAllowedFields(data, [
+               'code', 'familyId', 'familyName', 'defaultRole',
+               'createdBy', 'createdAt', 'expiresAt', 'active'
+             ]) &&
+             isValidInviteCode(data.code) &&
+             data.code == inviteCode &&
+             isValidId(data.familyId) &&
+             isValidString(data.familyName, 1, 100) &&
+             isValidRole(data.defaultRole) &&
+             isValidId(data.createdBy) &&
+             isValidEpochMs(data.createdAt) &&
+             isValidEpochMs(data.expiresAt) &&
+             data.expiresAt > data.createdAt &&
+             data.expiresAt <= data.createdAt + 172800000 &&
+             data.active is bool;
+    }
+
+    function isValidFamily(data) {
+      return hasRequiredFields(data, [
+               'name', 'createdBy', 'createdAt', 'currency',
+               'familyMonthlyBudget', 'bigExpenseThreshold'
+             ]) &&
+             hasOnlyAllowedFields(data, [
+               'name', 'createdBy', 'createdAt', 'currency',
+               'familyMonthlyBudget', 'bigExpenseThreshold'
+             ]) &&
+             isValidString(data.name, 1, 100) &&
+             isValidId(data.createdBy) &&
+             isValidEpochMs(data.createdAt) &&
+             isValidCurrency(data.currency) &&
+             isValidNonNegativeNumber(data.familyMonthlyBudget) &&
+             isValidNonNegativeNumber(data.bigExpenseThreshold);
+    }
+
+    function isValidFamilyMember(data, memberUid) {
+      return hasRequiredFields(data, [
+               'uid', 'displayName', 'username', 'email',
+               'role', 'status', 'joinedAt', 'approvedBy'
+             ]) &&
+             hasOnlyAllowedFields(data, [
+               'uid', 'displayName', 'username', 'email', 'avatarUrl',
+               'role', 'status', 'joinedAt', 'approvedBy', 'allowanceLimit'
+             ]) &&
+             data.uid == memberUid &&
+             isValidId(data.uid) &&
+             isValidString(data.displayName, 1, 100) &&
+             isValidString(data.username, 0, 50) &&
+             isValidEmail(data.email) &&
+             isValidOptionalAvatarUrl(data, 'avatarUrl') &&
+             isValidRole(data.role) &&
+             data.status == 'active' &&
+             isValidEpochMs(data.joinedAt) &&
+             isValidId(data.approvedBy) &&
+             (!('allowanceLimit' in data) || data.allowanceLimit == null || isValidNonNegativeNumber(data.allowanceLimit));
+    }
+
+    function isValidJoinRequest(data, requesterUid) {
+      return hasRequiredFields(data, [
+               'uid', 'displayName', 'username', 'email',
+               'inviteCode', 'requestedRole', 'status', 'createdAt'
+             ]) &&
+             hasOnlyAllowedFields(data, [
+               'uid', 'displayName', 'username', 'email',
+               'inviteCode', 'requestedRole', 'status', 'createdAt'
+             ]) &&
+             data.uid == requesterUid &&
+             isValidId(data.uid) &&
+             isValidString(data.displayName, 1, 100) &&
+             isValidString(data.username, 0, 50) &&
+             isValidEmail(data.email) &&
+             isValidInviteCode(data.inviteCode) &&
+             isValidRole(data.requestedRole) &&
+             data.status in ['pending', 'approved', 'rejected'] &&
+             isValidEpochMs(data.createdAt);
+    }
+
+    function isValidWallet(data) {
+      return hasRequiredFields(data, [
+               'bookType', 'name', 'type', 'initialBalance', 'color'
+             ]) &&
+             hasOnlyAllowedFields(data, [
+               'bookType', 'childUid', 'name', 'type',
+               'initialBalance', 'color', 'createdAt'
+             ]) &&
+             isValidBookScope(data) &&
+             isValidString(data.name, 1, 80) &&
+             data.type in ['cash', 'bank', 'ewallet', 'credit'] &&
+             isValidSignedBalance(data.initialBalance) &&
+             isValidString(data.color, 1, 30) &&
+             (!('createdAt' in data) || isValidEpochMs(data.createdAt));
+    }
+
+    function isValidTransaction(data) {
+      return hasRequiredFields(data, [
+               'bookType', 'type', 'amount', 'categoryId', 'walletId',
+               'note', 'date', 'time', 'createdAt', 'createdByUid', 'createdByName'
+             ]) &&
+             hasOnlyAllowedFields(data, [
+               'bookType', 'childUid', 'type', 'amount', 'categoryId',
+               'walletId', 'toWalletId', 'note', 'date', 'time',
+               'createdAt', 'createdByUid', 'createdByName'
+             ]) &&
+             isValidBookScope(data) &&
+             data.type in ['expense', 'income', 'transfer'] &&
+             isValidAmount(data.amount) &&
+             isValidString(data.categoryId, 0, 64) &&
+             isValidString(data.walletId, 1, 128) &&
+             (
+               (data.type == 'transfer' &&
+                ('toWalletId' in data) &&
+                isValidString(data.toWalletId, 1, 128) &&
+                data.toWalletId != data.walletId) ||
+               (data.type != 'transfer' &&
+                (!('toWalletId' in data) || data.toWalletId == null || data.toWalletId == ''))
+             ) &&
+             isValidString(data.note, 0, 500) &&
+             isValidDateYmd(data.date) &&
+             isValidTimeHm(data.time) &&
+             isValidEpochMs(data.createdAt) &&
+             isValidId(data.createdByUid) &&
+             isValidString(data.createdByName, 1, 100);
+    }
+
+    function isValidGoalDeposit(dep) {
+      return dep is map &&
+             hasRequiredFields(dep, ['id', 'amount', 'date']) &&
+             hasOnlyAllowedFields(dep, [
+               'id', 'amount', 'note', 'date',
+               'depositedByUid', 'depositedByName', 'createdByUid', 'createdByName'
+             ]) &&
+             isValidString(dep.id, 1, 128) &&
+             isValidAmount(dep.amount) &&
+             isValidOptionalString(dep, 'note', 0, 200) &&
+             isValidString(dep.date, 4, 32) &&
+             isValidOptionalString(dep, 'depositedByUid', 1, 128) &&
+             isValidOptionalString(dep, 'depositedByName', 1, 100) &&
+             isValidOptionalString(dep, 'createdByUid', 1, 128) &&
+             isValidOptionalString(dep, 'createdByName', 1, 100);
+    }
+
+    function isValidGoal(data) {
+      return hasRequiredFields(data, [
+               'bookType', 'name', 'targetAmount', 'savedAmount',
+               'color', 'icon', 'deposits'
+             ]) &&
+             hasOnlyAllowedFields(data, [
+               'bookType', 'childUid', 'name', 'targetAmount', 'savedAmount',
+               'deadline', 'color', 'icon', 'deposits', 'createdAt'
+             ]) &&
+             isValidBookScope(data) &&
+             isValidString(data.name, 1, 100) &&
+             isValidAmount(data.targetAmount) &&
+             isValidNonNegativeNumber(data.savedAmount) &&
+             isValidOptionalString(data, 'deadline', 0, 50) &&
+             isValidString(data.color, 1, 30) &&
+             isValidString(data.icon, 1, 30) &&
+             data.deposits is list &&
+             data.deposits.size() <= 200 &&
+             (data.deposits.size() == 0 ||
+              (isValidGoalDeposit(data.deposits[0]) &&
+               isValidGoalDeposit(data.deposits[data.deposits.size() - 1]))) &&
+             (!('createdAt' in data) || isValidEpochMs(data.createdAt));
+    }
+
+    function isValidMoneyRequest(data) {
+      return hasRequiredFields(data, [
+               'childUid', 'childName', 'amount', 'reason', 'status', 'createdAt'
+             ]) &&
+             hasOnlyAllowedFields(data, [
+               'childUid', 'childName', 'amount', 'reason', 'status', 'createdAt',
+               'resolvedByUid', 'resolvedByName', 'resolvedAt'
+             ]) &&
+             isValidId(data.childUid) &&
+             isValidString(data.childName, 1, 100) &&
+             isValidAmount(data.amount) &&
+             isValidString(data.reason, 1, 300) &&
+             data.status in ['pending', 'approved', 'rejected'] &&
+             isValidEpochMs(data.createdAt) &&
+             (!('resolvedByUid' in data) || data.resolvedByUid == null || isValidId(data.resolvedByUid)) &&
+             isValidOptionalString(data, 'resolvedByName', 1, 100) &&
+             (!('resolvedAt' in data) || data.resolvedAt == null || isValidEpochMs(data.resolvedAt));
+    }
+
+    function isValidAlert(data) {
+      return hasRequiredFields(data, [
+               'kind', 'title', 'body', 'actorUid', 'actorName', 'createdAt', 'readBy'
+             ]) &&
+             hasOnlyAllowedFields(data, [
+               'kind', 'title', 'body', 'amount', 'actorUid',
+               'actorName', 'targetUid', 'createdAt', 'readBy'
+             ]) &&
+             data.kind in ['big_expense', 'money_request', 'join_request', 'goal_deposit'] &&
+             isValidString(data.title, 1, 120) &&
+             isValidString(data.body, 1, 500) &&
+             (!('amount' in data) || data.amount == null || isValidNonNegativeNumber(data.amount)) &&
+             isValidId(data.actorUid) &&
+             isValidString(data.actorName, 1, 100) &&
+             (!('targetUid' in data) || data.targetUid == null || isValidId(data.targetUid)) &&
+             isValidEpochMs(data.createdAt) &&
+             data.readBy is list &&
+             data.readBy.size() <= 50;
+    }
+
+    // Ensures readBy update ONLY appends request.auth.uid (never wipes or spoofs other UIDs)
+    function isValidAlertReadByUpdate() {
+      let oldSet = resource.data.readBy.toSet();
+      let newSet = request.resource.data.readBy.toSet();
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readBy']) &&
+             request.resource.data.readBy is list &&
+             request.resource.data.readBy.size() <= 50 &&
+             request.resource.data.readBy.size() <= resource.data.readBy.size() + 1 &&
+             newSet.hasAll(oldSet) &&
+             newSet.difference(oldSet).hasOnly([request.auth.uid]);
+    }
+
+    // =========================================================================
+    // 1. Users & Private Personal Book
+    // =========================================================================
+
+    match /users/{uid} {
+      // Strictly owner-only; no enumeration of users collection
+      allow get: if isOwner(uid);
+      allow list: if false;
+
+      allow create: if isOwner(uid) &&
+                       uidUnchanged() &&
+                       isValidUserProfile(request.resource.data, uid);
+
+      allow update: if isOwner(uid) &&
+                       uidNotModified() &&
+                       isValidUserProfile(request.resource.data, uid) &&
+                       (!('createdAt' in resource.data) ||
+                        request.resource.data.createdAt == resource.data.createdAt);
+
+      allow delete: if isOwner(uid);
+
+      // Completely private Personal Book (wallets, transactions, goals, bills)
+      // Zero access for any other user, even family admins.
+      match /private/{docId} {
+        allow read: if isOwner(uid);
+
+        allow create: if isOwner(uid) &&
+                         uidUnchanged() &&
+                         isValidPrivateDoc(request.resource.data, uid);
+
+        allow update: if isOwner(uid) &&
+                         uidNotModified() &&
+                         isValidPrivateDoc(request.resource.data, uid) &&
+                         (!('createdAt' in resource.data) ||
+                          request.resource.data.createdAt == resource.data.createdAt);
+
+        allow delete: if isOwner(uid);
+      }
+    }
+
+    // =========================================================================
+    // 2. Family Invites (Expiring 24h Invite Code Lookup Table)
+    // =========================================================================
+
+    match /familyInvites/{inviteCode} {
+      // Any authenticated user can look up a specific invite code by exact ID;
+      // listing/scraping all invite codes is strictly forbidden.
+      allow get: if isAuthenticated();
+      allow list: if false;
+
+      allow create: if isAuthenticated() &&
+                       isValidFamilyInvite(request.resource.data, inviteCode) &&
+                       request.resource.data.createdBy == request.auth.uid &&
+                       familyExists(request.resource.data.familyId) &&
+                       isFamilyAdmin(request.resource.data.familyId);
+
+      allow update: if isAuthenticated() &&
+                       isFamilyAdmin(resource.data.familyId) &&
+                       isValidFamilyInvite(request.resource.data, inviteCode) &&
+                       areImmutableFieldsUnchanged(['code', 'familyId', 'createdBy', 'createdAt']);
+
+      allow delete: if isAuthenticated() &&
+                       isFamilyAdmin(resource.data.familyId);
+    }
+
+    // =========================================================================
+    // 3. Families & All Family Subcollections
+    // =========================================================================
+
+    match /families/{familyId} {
+      // Only active members can get their family document; listing families is denied.
+      allow get: if isFamilyMember(familyId);
+      allow list: if false;
+
+      allow create: if isAuthenticated() &&
+                       isValidId(familyId) &&
+                       isValidFamily(request.resource.data) &&
+                       request.resource.data.createdBy == request.auth.uid;
+
+      // Admins can update any mutable family field (name, currency, budgets/thresholds);
+      // Adults can update ONLY familyMonthlyBudget and bigExpenseThreshold.
+      allow update: if isAuthenticated() &&
+                       isValidFamily(request.resource.data) &&
+                       areImmutableFieldsUnchanged(['createdBy', 'createdAt']) &&
+                       (
+                         isFamilyAdmin(familyId) ||
+                         (isFamilyAdult(familyId) &&
+                          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                            'familyMonthlyBudget', 'bigExpenseThreshold'
+                          ]))
+                       );
+
+      // Only active admins can delete the family (adults cannot).
+      allow delete: if isFamilyAdmin(familyId);
+
+      // -----------------------------------------------------------------------
+      // 4. Family Members
+      // -----------------------------------------------------------------------
+      match /members/{memberUid} {
+        // Any active member can read all members of their family;
+        // a user may also get their own membership doc path to check approval status.
+        allow get: if isFamilyMember(familyId) || isOwner(memberUid);
+        allow list: if isFamilyMember(familyId);
+
+        // Create:
+        //  (a) Family creator bootstrapping their own initial 'admin' membership doc
+        //      (uses existsAfter/getAfter to support both writeBatch and sequential setDoc), OR
+        //  (b) Existing active admin approving/adding a member.
+        allow create: if isAuthenticated() &&
+                         isValidFamilyMember(request.resource.data, memberUid) &&
+                         request.resource.data.approvedBy == request.auth.uid &&
+                         (
+                           (memberUid == request.auth.uid &&
+                            request.resource.data.role == 'admin' &&
+                            existsAfter(familyDocPath(familyId)) &&
+                            getAfter(familyDocPath(familyId)).data.createdBy == request.auth.uid) ||
+                           (familyExists(familyId) && isFamilyAdmin(familyId))
+                         );
+
+        // Update:
+        //  (a) Active admin can update roles, allowanceLimit, and profile fields, OR
+        //  (b) Active member can update ONLY their own displayName, username, avatarUrl
+        //      (role, status, allowanceLimit, email remain locked).
+        allow update: if isAuthenticated() &&
+                         isValidFamilyMember(request.resource.data, memberUid) &&
+                         areImmutableFieldsUnchanged(['uid', 'joinedAt', 'approvedBy']) &&
+                         (
+                           isFamilyAdmin(familyId) ||
+                           (isOwner(memberUid) &&
+                            isFamilyMember(familyId) &&
+                            request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                              'displayName', 'username', 'avatarUrl'
+                            ]))
+                         );
+
+        // Delete: Active admin can remove members, OR an active member can remove themselves.
+        allow delete: if isFamilyAdmin(familyId) ||
+                         (isOwner(memberUid) && isFamilyMember(familyId));
+      }
+
+      // -----------------------------------------------------------------------
+      // 5. Family Join Requests
+      // -----------------------------------------------------------------------
+      match /joinRequests/{requesterUid} {
+        allow get: if isOwner(requesterUid) || isFamilyAdmin(familyId);
+        allow list: if isFamilyAdmin(familyId) ||
+                       (isAuthenticated() && resource.data.uid == request.auth.uid);
+
+        // Requester creates own pending request referencing a valid, active,
+        // non-expired invite for this family whose defaultRole matches requestedRole.
+        allow create: if isOwner(requesterUid) &&
+                         familyExists(familyId) &&
+                         isValidJoinRequest(request.resource.data, requesterUid) &&
+                         request.resource.data.uid == request.auth.uid &&
+                         request.resource.data.status == 'pending' &&
+                         isValidActiveInviteForJoin(
+                           request.resource.data.inviteCode,
+                           familyId,
+                           request.resource.data.requestedRole
+                         );
+
+        // Only active admins can approve or reject a pending join request.
+        allow update: if isFamilyAdmin(familyId) &&
+                         isValidJoinRequest(request.resource.data, requesterUid) &&
+                         areImmutableFieldsUnchanged([
+                           'uid', 'displayName', 'username', 'email', 'inviteCode', 'createdAt'
+                         ]) &&
+                         resource.data.status == 'pending' &&
+                         request.resource.data.status in ['approved', 'rejected'];
+
+        // Active admin can delete any request; requester can cancel while still pending.
+        allow delete: if isFamilyAdmin(familyId) ||
+                         (isOwner(requesterUid) && resource.data.status == 'pending');
+      }
+
+      // -----------------------------------------------------------------------
+      // 6. Family & Child Wallets
+      // -----------------------------------------------------------------------
+      match /wallets/{walletId} {
+        // Admins & adults read all wallets;
+        // Children ONLY read their own child-book wallets (never family wallet totals).
+        allow read: if isFamilyAdultOrAdmin(familyId) ||
+                       (isFamilyChild(familyId) &&
+                        resource.data.bookType == 'child' &&
+                        resource.data.childUid == request.auth.uid);
+
+        allow create: if isFamilyAdultOrAdmin(familyId) &&
+                         isValidWallet(request.resource.data);
+
+        allow update: if isFamilyAdultOrAdmin(familyId) &&
+                         isValidWallet(request.resource.data) &&
+                         areImmutableFieldsUnchanged(['bookType', 'childUid']) &&
+                         (!('createdAt' in resource.data) ||
+                          request.resource.data.createdAt == resource.data.createdAt);
+
+        allow delete: if isFamilyAdultOrAdmin(familyId);
+      }
+
+      // -----------------------------------------------------------------------
+      // 7. Family & Child Transactions
+      // -----------------------------------------------------------------------
+      match /transactions/{txId} {
+        // Admins & adults read all;
+        // Children read family-book transactions OR their own child-book transactions.
+        allow read: if isFamilyAdultOrAdmin(familyId) ||
+                       (isFamilyChild(familyId) &&
+                        (resource.data.bookType == 'family' ||
+                         (resource.data.bookType == 'child' &&
+                          resource.data.childUid == request.auth.uid)));
+
+        // Admins & adults create any family/child tx;
+        // Children can ONLY create child-book expense txs for themselves.
+        allow create: if isValidTransaction(request.resource.data) &&
+                         request.resource.data.createdByUid == request.auth.uid &&
+                         (
+                           isFamilyAdultOrAdmin(familyId) ||
+                           (isFamilyChild(familyId) &&
+                            request.resource.data.bookType == 'child' &&
+                            request.resource.data.childUid == request.auth.uid &&
+                            request.resource.data.type == 'expense')
+                         );
+
+        // Only admins & adults can update or delete transactions (children cannot).
+        allow update: if isFamilyAdultOrAdmin(familyId) &&
+                         isValidTransaction(request.resource.data) &&
+                         areImmutableFieldsUnchanged([
+                           'bookType', 'childUid', 'createdAt', 'createdByUid'
+                         ]);
+
+        allow delete: if isFamilyAdultOrAdmin(familyId);
+      }
+
+      // -----------------------------------------------------------------------
+      // 8. Family & Child Savings Goals
+      // -----------------------------------------------------------------------
+      match /goals/{goalId} {
+        // Admins & adults read all;
+        // Children read family goals OR their own child goals.
+        allow read: if isFamilyAdultOrAdmin(familyId) ||
+                       (isFamilyChild(familyId) &&
+                        (resource.data.bookType == 'family' ||
+                         (resource.data.bookType == 'child' &&
+                          resource.data.childUid == request.auth.uid)));
+
+        allow create: if isFamilyAdultOrAdmin(familyId) &&
+                         isValidGoal(request.resource.data);
+
+        allow update: if isFamilyAdultOrAdmin(familyId) &&
+                         isValidGoal(request.resource.data) &&
+                         areImmutableFieldsUnchanged(['bookType', 'childUid']) &&
+                         (!('createdAt' in resource.data) ||
+                          request.resource.data.createdAt == resource.data.createdAt);
+
+        allow delete: if isFamilyAdultOrAdmin(familyId);
+      }
+
+      // -----------------------------------------------------------------------
+      // 9. Child Allowance / Money Requests
+      // -----------------------------------------------------------------------
+      match /moneyRequests/{reqId} {
+        allow read: if isFamilyAdultOrAdmin(familyId) ||
+                       (isFamilyChild(familyId) &&
+                        resource.data.childUid == request.auth.uid);
+
+        // Active member (typically child) creates a pending request for themselves.
+        allow create: if isFamilyMember(familyId) &&
+                         isValidMoneyRequest(request.resource.data) &&
+                         request.resource.data.childUid == request.auth.uid &&
+                         request.resource.data.status == 'pending' &&
+                         (!('resolvedByUid' in request.resource.data) || request.resource.data.resolvedByUid == null) &&
+                         (!('resolvedByName' in request.resource.data) || request.resource.data.resolvedByName == null) &&
+                         (!('resolvedAt' in request.resource.data) || request.resource.data.resolvedAt == null);
+
+        // Only active admins & adults can resolve (approve/reject) a pending request.
+        allow update: if isFamilyAdultOrAdmin(familyId) &&
+                         isValidMoneyRequest(request.resource.data) &&
+                         areImmutableFieldsUnchanged([
+                           'childUid', 'childName', 'amount', 'reason', 'createdAt'
+                         ]) &&
+                         resource.data.status == 'pending' &&
+                         request.resource.data.status in ['approved', 'rejected'] &&
+                         request.resource.data.resolvedByUid == request.auth.uid &&
+                         ('resolvedByName' in request.resource.data) &&
+                         isValidString(request.resource.data.resolvedByName, 1, 100) &&
+                         ('resolvedAt' in request.resource.data) &&
+                         isValidEpochMs(request.resource.data.resolvedAt);
+
+        // Active admin can delete any request; requester can delete while still pending.
+        allow delete: if isFamilyAdmin(familyId) ||
+                         (isFamilyMember(familyId) &&
+                          resource.data.childUid == request.auth.uid &&
+                          resource.data.status == 'pending');
+      }
+
+      // -----------------------------------------------------------------------
+      // 10. Family Activity Alerts
+      // -----------------------------------------------------------------------
+      match /alerts/{alertId} {
+        // Admins & adults read all alerts; children read alerts targeted to them.
+        allow read: if isFamilyAdultOrAdmin(familyId) ||
+                       (isFamilyChild(familyId) &&
+                        resource.data.targetUid == request.auth.uid);
+
+        allow create: if isFamilyMember(familyId) &&
+                         isValidAlert(request.resource.data) &&
+                         request.resource.data.actorUid == request.auth.uid;
+
+        // Active members who can read the alert may ONLY append their own UID to readBy.
+        allow update: if isValidAlert(request.resource.data) &&
+                         isValidAlertReadByUpdate() &&
+                         (isFamilyAdultOrAdmin(familyId) ||
+                          (isFamilyChild(familyId) &&
+                           resource.data.targetUid == request.auth.uid));
+
+        allow delete: if isFamilyAdmin(familyId);
+      }
+    }
+
+    // =========================================================================
+    // Default Deny — Reject all unmatched paths
+    // =========================================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

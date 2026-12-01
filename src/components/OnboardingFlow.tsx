@@ -2,11 +2,14 @@ import { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   Check,
+  Cloud,
   Delete,
   Eye,
   EyeOff,
   Info,
+  Loader2,
   Lock,
+  Mail,
   Sparkles,
 } from 'lucide-react';
 import type { AppLanguage, PentySecuritySettings, PentyUser } from '../types/penty';
@@ -17,6 +20,12 @@ import {
   generateRecoveryCode,
   verifyPinHash,
 } from '../utils/security';
+import {
+  mapFirebaseAuthError,
+  sendCloudPasswordReset,
+  signInCloudAccount,
+  signUpCloudAccount,
+} from '../lib/cloudFamily';
 import { TallyoLogo } from './TallyoLogo';
 
 interface OnboardingFlowProps {
@@ -53,7 +62,6 @@ export function OnboardingFlow({
   security,
   onSelectLanguage,
   onComplete,
-  onResetCredentials,
   onRecordPinFailure,
   onResetPinFailures,
 }: OnboardingFlowProps) {
@@ -64,17 +72,20 @@ export function OnboardingFlow({
     existingUser?.username && existingUser.username !== 'guest' ? existingUser.username : '';
   const initialFullName =
     existingUser?.username && existingUser.username !== 'guest' ? existingUser.fullName : '';
+  const initialEmail = existingUser?.email || '';
 
   const [step, setStep] = useState<Step>(loadOnboardingStep);
   const [fullName, setFullName] = useState(initialFullName);
   const [username, setUsername] = useState(initialUsername);
+  const [email, setEmail] = useState(initialEmail);
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [authBusy, setAuthBusy] = useState(false);
 
   // Login state
-  const [loginUsername, setLoginUsername] = useState(initialUsername);
+  const [loginEmail, setLoginEmail] = useState(initialEmail);
   const [loginPassword, setLoginPassword] = useState('');
   const [showLoginPassword, setShowLoginPassword] = useState(false);
   const [loginWithPin, setLoginWithPin] = useState(false);
@@ -85,9 +96,7 @@ export function OnboardingFlow({
   const [loginPin, setLoginPin] = useState('');
   const [now, setNow] = useState(Date.now());
   const [error, setError] = useState('');
-  const [recoverUsername, setRecoverUsername] = useState(initialUsername);
-  const [recoverPassword, setRecoverPassword] = useState('');
-  const [recoverPin, setRecoverPin] = useState('');
+  const [recoverEmail, setRecoverEmail] = useState(initialEmail);
   const [recoverNotice, setRecoverNotice] = useState('');
 
   const remainingLockMs = Math.max(0, (security.lockoutUntil ?? 0) - now);
@@ -115,16 +124,21 @@ export function OnboardingFlow({
     }
   };
 
-  const handleSignupNext = (e: React.FormEvent) => {
+  const handleSignupNext = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     if (!fullName.trim()) {
       setError(t.errNameRequired);
       return;
     }
-    const cleanUser = username.trim();
+    const cleanUser = username.trim().replace(/^@+/, '');
     if (cleanUser.length < 3 || /\s/.test(cleanUser)) {
       setError(t.errUsernameInvalid);
+      return;
+    }
+    const cleanEmail = email.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setError(isId ? 'Masukkan alamat email yang valid.' : 'Enter a valid email address.');
       return;
     }
     if (password.length < 6) {
@@ -139,16 +153,31 @@ export function OnboardingFlow({
       setError(t.errAgreeRequired);
       return;
     }
-    setPin('');
-    setStep('pin');
+
+    setAuthBusy(true);
+    try {
+      await signUpCloudAccount({
+        email: cleanEmail,
+        password,
+        fullName: fullName.trim(),
+        username: cleanUser,
+      });
+      setUsername(cleanUser);
+      setPin('');
+      setStep('pin');
+    } catch (err) {
+      setError(mapFirebaseAuthError(err));
+    } finally {
+      setAuthBusy(false);
+    }
   };
 
-  const handlePasswordLogin = (e: React.FormEvent) => {
+  const handlePasswordLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    const cleanUser = loginUsername.trim();
-    if (cleanUser.length < 3 || /\s/.test(cleanUser)) {
-      setError(t.errUsernameInvalid);
+    const cleanEmail = loginEmail.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setError(isId ? 'Masukkan alamat email yang valid.' : 'Enter a valid email address.');
       return;
     }
     if (loginPassword.length < 6) {
@@ -156,24 +185,25 @@ export function OnboardingFlow({
       return;
     }
 
-    if (
-      existingUser?.username &&
-      existingUser?.password &&
-      (cleanUser.toLowerCase() !== existingUser.username.toLowerCase() ||
-        loginPassword !== existingUser.password)
-    ) {
-      setError(t.errLoginFailed);
-      return;
+    setAuthBusy(true);
+    try {
+      const profile = await signInCloudAccount(cleanEmail, loginPassword);
+      clearSavedStep();
+      onComplete({
+        username: profile.username || cleanEmail.split('@')[0],
+        fullName: profile.fullName || cleanEmail.split('@')[0],
+        firstName: profile.firstName,
+        lastName: profile.lastName,
+        email: profile.email,
+        avatarUrl: profile.avatarUrl,
+        biometricsEnabled: false,
+        notificationsEnabled: true,
+      });
+    } catch (err) {
+      setError(mapFirebaseAuthError(err));
+    } finally {
+      setAuthBusy(false);
     }
-
-    clearSavedStep();
-    onComplete({
-      username: existingUser?.username || cleanUser,
-      password: existingUser?.password || loginPassword,
-      fullName: existingUser?.fullName || cleanUser,
-      biometricsEnabled: false,
-      notificationsEnabled: true,
-    });
   };
 
   const handlePinDigit = (digit: string, isLogin = false) => {
@@ -183,17 +213,18 @@ export function OnboardingFlow({
       const next = loginPin + digit;
       setLoginPin(next);
       if (next.length === 6) {
-        const matched = security.pinHash
-          ? verifyPinHash(next, security.pinHash)
-          : false;
+        const matched = security.pinHash ? verifyPinHash(next, security.pinHash) : false;
         if (matched) {
           onResetPinFailures();
-          const fallbackUser = existingUser?.username || 'asepjoko123';
+          const fallbackUser = existingUser?.username || 'user';
           clearSavedStep();
           onComplete({
             username: fallbackUser,
-            password: existingUser?.password,
             fullName: existingUser?.fullName || fallbackUser,
+            email: existingUser?.email,
+            firstName: existingUser?.firstName,
+            lastName: existingUser?.lastName,
+            avatarUrl: existingUser?.avatarUrl,
             biometricsEnabled: false,
             notificationsEnabled: true,
           });
@@ -232,52 +263,43 @@ export function OnboardingFlow({
     else setPin((p) => p.slice(0, -1));
   };
 
-  const handleRecoverSubmit = (e: React.FormEvent) => {
+  const handleRecoverSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    const cleanUser = recoverUsername.trim();
-    if (
-      existingUser?.username &&
-      cleanUser.toLowerCase() !== existingUser.username.toLowerCase()
-    ) {
-      setError(
+    const cleanEmail = recoverEmail.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setError(isId ? 'Masukkan alamat email akun yang valid.' : 'Enter a valid account email.');
+      return;
+    }
+    setAuthBusy(true);
+    try {
+      await sendCloudPasswordReset(cleanEmail);
+      setLoginEmail(cleanEmail);
+      setLoginPassword('');
+      setRecoverNotice(
         isId
-          ? 'Username tidak cocok dengan akun yang tersimpan di perangkat ini.'
-          : 'Username does not match the account on this device.'
+          ? `Link reset kata sandi telah dikirim ke ${cleanEmail}. Cek inbox atau folder spam Anda.`
+          : `Password reset link sent to ${cleanEmail}. Check your inbox or spam folder.`
       );
-      return;
+      setStep('login');
+    } catch (err) {
+      setError(mapFirebaseAuthError(err));
+    } finally {
+      setAuthBusy(false);
     }
-    if (recoverPassword.length < 6) {
-      setError(t.errPasswordShort);
-      return;
-    }
-    if (!/^\d{6}$/.test(recoverPin)) {
-      setError(t.errPin6Digits);
-      return;
-    }
-    if (checkWeakPin(recoverPin).weak) {
-      setError(isId ? 'PIN terlalu mudah ditebak' : 'PIN is too easy to guess');
-      return;
-    }
-    onResetCredentials(recoverPassword, recoverPin);
-    setLoginPassword('');
-    setLoginPin('');
-    setRecoverNotice(
-      isId
-        ? 'Password & PIN baru berhasil disimpan. Silakan masuk kembali.'
-        : 'New password & PIN saved. You can log in now.'
-    );
-    setStep('login');
   };
 
   const finishAllSet = () => {
-    const cleanUser = username.trim() || 'asepjoko123';
+    const cleanUser = username.trim().replace(/^@+/, '') || email.split('@')[0] || 'user';
+    const parts = fullName.trim().split(/\s+/).filter(Boolean);
     clearSavedStep();
     onComplete(
       {
         username: cleanUser,
-        password: password || undefined,
         fullName: fullName.trim() || cleanUser,
+        firstName: parts[0] || cleanUser,
+        lastName: parts.slice(1).join(' '),
+        email: email.trim().toLowerCase(),
         biometricsEnabled: false,
         notificationsEnabled: true,
       },
@@ -375,12 +397,18 @@ export function OnboardingFlow({
           </button>
 
           <div className="mt-8 rounded-3xl bg-[#111111] p-6 text-white">
-            <TallyoLogo className="h-12 w-12" variant="glass" />
-            <h1 className="mt-5 text-[28px] font-bold leading-tight">
-              {t.welcomeHeroTitle}
-            </h1>
+            <div className="flex items-center justify-between">
+              <TallyoLogo className="h-12 w-12" variant="glass" />
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FACC15] px-3 py-1 text-[11px] font-bold text-[#111111]">
+                <Cloud className="h-3.5 w-3.5" aria-hidden="true" />
+                Cloud Sync
+              </span>
+            </div>
+            <h1 className="mt-5 text-[28px] font-bold leading-tight">{t.welcomeHeroTitle}</h1>
             <p className="mt-2.5 text-sm text-white/80">
-              {t.welcomeHeroSub}
+              {isId
+                ? 'Sinkronisasi otomatis antar HP dengan Buku Pribadi, Buku Keluarga, dan Buku Anak yang terpisah.'
+                : t.welcomeHeroSub}
             </p>
           </div>
 
@@ -393,7 +421,7 @@ export function OnboardingFlow({
               }}
               className="min-h-13 w-full rounded-full bg-[#111111] text-base font-semibold text-white hover:bg-[#222222]"
             >
-              {t.createAccount}
+              {isId ? 'Buat Akun Cloud' : t.createAccount}
             </button>
             <button
               type="button"
@@ -421,13 +449,13 @@ export function OnboardingFlow({
               }}
               className="min-h-11 w-full text-sm font-semibold text-[#666666] hover:text-[#111111]"
             >
-              {t.guestMode}
+              {isId ? 'Lanjut sebagai Tamu (Lokal Saja)' : t.guestMode}
             </button>
           </div>
         </div>
       )}
 
-      {/* STEP 3A: CREATE ACCOUNT (USERNAME + PASSWORD + CONFIRM PASSWORD) */}
+      {/* STEP 3A: CREATE CLOUD ACCOUNT */}
       {step === 'signup' && (
         <form onSubmit={handleSignupNext} className="flex flex-1 flex-col pt-2" noValidate>
           <button
@@ -439,10 +467,16 @@ export function OnboardingFlow({
             <ArrowLeft className="h-5 w-5" aria-hidden="true" />
           </button>
 
-          <h1 className="mt-4 text-[26px] font-bold text-[#111111]">{t.createAccount}</h1>
-          <p className="mt-1 text-sm text-[#666666]">{t.createAccountSub}</p>
+          <h1 className="mt-4 text-[26px] font-bold text-[#111111]">
+            {isId ? 'Buat Akun Cloud' : t.createAccount}
+          </h1>
+          <p className="mt-1 text-sm text-[#666666]">
+            {isId
+              ? 'Setiap anggota keluarga punya akun & PIN sendiri yang tersinkron real-time.'
+              : t.createAccountSub}
+          </p>
 
-          <div className="mt-6 space-y-4">
+          <div className="mt-5 space-y-3.5">
             <div>
               <label htmlFor="ob-fullname" className="mb-1.5 block text-xs font-semibold text-[#404040]">
                 {t.fullName}
@@ -473,6 +507,24 @@ export function OnboardingFlow({
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 placeholder={t.usernamePlaceholder}
+                className="min-h-12 w-full rounded-xl border border-[#E5E5E0] bg-[#F7F7F5] px-3.5 outline-none focus-visible:border-[#111111] focus-visible:bg-white"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="ob-email" className="mb-1.5 block text-xs font-semibold text-[#404040]">
+                Email
+              </label>
+              <input
+                id="ob-email"
+                type="email"
+                autoComplete="email"
+                autoCapitalize="none"
+                spellCheck={false}
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="nama@email.com"
                 className="min-h-12 w-full rounded-xl border border-[#E5E5E0] bg-[#F7F7F5] px-3.5 outline-none focus-visible:border-[#111111] focus-visible:bg-white"
               />
             </div>
@@ -557,15 +609,21 @@ export function OnboardingFlow({
           <div className="mt-auto pt-6">
             <button
               type="submit"
-              className="min-h-13 w-full rounded-full bg-[#111111] text-base font-semibold text-white hover:bg-[#222222]"
+              disabled={authBusy}
+              className="flex min-h-13 w-full items-center justify-center gap-2 rounded-full bg-[#111111] text-base font-semibold text-white hover:bg-[#222222] disabled:opacity-60"
             >
-              {t.continueBtn}
+              {authBusy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+              {authBusy
+                ? isId
+                  ? 'Membuat akun...'
+                  : 'Creating account...'
+                : t.continueBtn}
             </button>
           </div>
         </form>
       )}
 
-      {/* STEP 3B: LOG IN (USERNAME + PASSWORD OR QUICK PIN) */}
+      {/* STEP 3B: LOG IN (EMAIL + PASSWORD OR QUICK LOCAL PIN) */}
       {step === 'login' && (
         <div className="flex flex-1 flex-col pt-2">
           <button
@@ -580,23 +638,27 @@ export function OnboardingFlow({
           {!loginWithPin ? (
             <form onSubmit={handlePasswordLogin} className="flex flex-1 flex-col" noValidate>
               <h1 className="mt-4 text-[26px] font-bold text-[#111111]">{t.logIn}</h1>
-              <p className="mt-1 text-sm text-[#666666]">{t.logInSub}</p>
+              <p className="mt-1 text-sm text-[#666666]">
+                {isId
+                  ? 'Masuk dengan email & kata sandi akun cloud Tallyo kamu.'
+                  : t.logInSub}
+              </p>
 
               <div className="mt-6 space-y-4">
                 <div>
-                  <label htmlFor="login-username" className="mb-1.5 block text-xs font-semibold text-[#404040]">
-                    {t.username}
+                  <label htmlFor="login-email" className="mb-1.5 block text-xs font-semibold text-[#404040]">
+                    Email
                   </label>
                   <input
-                    id="login-username"
-                    type="text"
-                    autoComplete="username"
+                    id="login-email"
+                    type="email"
+                    autoComplete="email"
                     autoCapitalize="none"
                     spellCheck={false}
                     required
-                    value={loginUsername}
-                    onChange={(e) => setLoginUsername(e.target.value)}
-                    placeholder={t.usernamePlaceholder}
+                    value={loginEmail}
+                    onChange={(e) => setLoginEmail(e.target.value)}
+                    placeholder="nama@email.com"
                     className="min-h-12 w-full rounded-xl border border-[#E5E5E0] bg-[#F7F7F5] px-3.5 outline-none focus-visible:border-[#111111] focus-visible:bg-white"
                   />
                 </div>
@@ -646,36 +708,38 @@ export function OnboardingFlow({
               <div className="mt-auto space-y-2.5 pt-6">
                 <button
                   type="submit"
-                  className="min-h-13 w-full rounded-full bg-[#111111] text-base font-semibold text-white hover:bg-[#222222]"
+                  disabled={authBusy}
+                  className="flex min-h-13 w-full items-center justify-center gap-2 rounded-full bg-[#111111] text-base font-semibold text-white hover:bg-[#222222] disabled:opacity-60"
                 >
-                  {t.logIn}
+                  {authBusy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+                  {authBusy ? (isId ? 'Memeriksa akun...' : 'Signing in...') : t.logIn}
                 </button>
                 <div className="flex items-center justify-between gap-2">
+                  {security.pinHash && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setError('');
+                        setRecoverNotice('');
+                        setLoginPin('');
+                        setLoginWithPin(true);
+                      }}
+                      className="min-h-10 flex-1 text-xs font-semibold text-[#111111]"
+                    >
+                      {t.orLoginWithPin}
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => {
                       setError('');
                       setRecoverNotice('');
-                      setLoginPin('');
-                      setLoginWithPin(true);
-                    }}
-                    className="min-h-10 flex-1 text-xs font-semibold text-[#111111]"
-                  >
-                    {t.orLoginWithPin}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setError('');
-                      setRecoverNotice('');
-                      setRecoverUsername(existingUser?.username || loginUsername);
-                      setRecoverPassword('');
-                      setRecoverPin('');
+                      setRecoverEmail(loginEmail || existingUser?.email || '');
                       setStep('recover');
                     }}
                     className="min-h-10 flex-1 text-xs font-semibold text-[#666666] underline underline-offset-4 hover:text-[#111111]"
                   >
-                    {isId ? 'Lupa Password / PIN?' : 'Forgot Password / PIN?'}
+                    {isId ? 'Lupa Kata Sandi?' : 'Forgot Password?'}
                   </button>
                 </div>
               </div>
@@ -691,7 +755,6 @@ export function OnboardingFlow({
                   {existingUser?.username ? `@${existingUser.username}` : 'PIN 6 digit'}
                 </p>
 
-                {/* PIN dots (6 boxes) */}
                 <div className="mx-auto mt-6 grid max-w-xs grid-cols-6 gap-2.5">
                   {Array.from({ length: 6 }, (_, i) => (
                     <span
@@ -737,19 +800,7 @@ export function OnboardingFlow({
                       {d}
                     </button>
                   ))}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setError('');
-                      setRecoverUsername(existingUser?.username || loginUsername);
-                      setRecoverPassword('');
-                      setRecoverPin('');
-                      setStep('recover');
-                    }}
-                    className="flex h-14 items-center justify-center rounded-2xl text-xs font-semibold text-[#111111]"
-                  >
-                    {isId ? 'Lupa PIN?' : 'Forgot PIN?'}
-                  </button>
+                  <div />
                   <button
                     type="button"
                     onClick={() => handlePinDigit('0', true)}
@@ -783,7 +834,7 @@ export function OnboardingFlow({
         </div>
       )}
 
-      {/* STEP 3C: FORGOT PASSWORD / PIN RECOVERY */}
+      {/* STEP 3C: FORGOT PASSWORD (EMAIL RESET) */}
       {step === 'recover' && (
         <form onSubmit={handleRecoverSubmit} className="flex flex-1 flex-col pt-2" noValidate>
           <button
@@ -798,59 +849,30 @@ export function OnboardingFlow({
             <ArrowLeft className="h-5 w-5" aria-hidden="true" />
           </button>
 
-          <h1 className="mt-4 text-[26px] font-bold text-[#111111]">
-            {isId ? 'Reset Password & PIN' : 'Reset Password & PIN'}
+          <div className="mt-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#FEF9C3] text-[#111111]">
+            <Mail className="h-6 w-6" aria-hidden="true" />
+          </div>
+          <h1 className="mt-3 text-[26px] font-bold text-[#111111]">
+            {isId ? 'Reset Kata Sandi Akun' : 'Reset Account Password'}
           </h1>
           <p className="mt-1 text-sm text-[#666666]">
             {isId
-              ? 'Verifikasi username akunmu lalu buat password dan PIN 6 digit baru.'
-              : 'Verify your username and set a new password and 6-digit PIN.'}
+              ? 'Masukkan email akun Tallyo kamu. Kami akan mengirim tautan reset kata sandi langsung ke email tersebut.'
+              : 'Enter your Tallyo account email. We will send a password reset link directly to your inbox.'}
           </p>
 
           <div className="mt-6 space-y-4">
             <div>
-              <label htmlFor="recover-username" className="mb-1.5 block text-xs font-semibold text-[#404040]">
-                {t.username}
+              <label htmlFor="recover-email" className="mb-1.5 block text-xs font-semibold text-[#404040]">
+                Email
               </label>
               <input
-                id="recover-username"
-                type="text"
+                id="recover-email"
+                type="email"
                 required
-                value={recoverUsername}
-                onChange={(e) => setRecoverUsername(e.target.value)}
-                placeholder={t.usernamePlaceholder}
-                className="min-h-12 w-full rounded-xl border border-[#E5E5E0] bg-[#F7F7F5] px-3.5 outline-none focus-visible:border-[#111111] focus-visible:bg-white"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="recover-password" className="mb-1.5 block text-xs font-semibold text-[#404040]">
-                {isId ? 'Password baru (min. 6 karakter)' : 'New password (min. 6 chars)'}
-              </label>
-              <input
-                id="recover-password"
-                type="password"
-                required
-                value={recoverPassword}
-                onChange={(e) => setRecoverPassword(e.target.value)}
-                placeholder={t.passwordPlaceholder}
-                className="min-h-12 w-full rounded-xl border border-[#E5E5E0] bg-[#F7F7F5] px-3.5 outline-none focus-visible:border-[#111111] focus-visible:bg-white"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="recover-pin" className="mb-1.5 block text-xs font-semibold text-[#404040]">
-                {t.newPinLabel}
-              </label>
-              <input
-                id="recover-pin"
-                type="password"
-                inputMode="numeric"
-                maxLength={6}
-                required
-                value={recoverPin}
-                onChange={(e) => setRecoverPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                placeholder="6 digit PIN"
+                value={recoverEmail}
+                onChange={(e) => setRecoverEmail(e.target.value)}
+                placeholder="nama@email.com"
                 className="min-h-12 w-full rounded-xl border border-[#E5E5E0] bg-[#F7F7F5] px-3.5 outline-none focus-visible:border-[#111111] focus-visible:bg-white"
               />
             </div>
@@ -865,29 +887,26 @@ export function OnboardingFlow({
           <div className="mt-auto pt-6">
             <button
               type="submit"
-              className="min-h-13 w-full rounded-full bg-[#111111] text-base font-semibold text-white hover:bg-[#222222]"
+              disabled={authBusy}
+              className="flex min-h-13 w-full items-center justify-center gap-2 rounded-full bg-[#111111] text-base font-semibold text-white hover:bg-[#222222] disabled:opacity-60"
             >
-              {isId ? 'Simpan Password & PIN Baru' : 'Save New Password & PIN'}
+              {authBusy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+              {isId ? 'Kirim Tautan Reset Email' : 'Send Reset Email'}
             </button>
           </div>
         </form>
       )}
 
-      {/* STEP 4: CREATE 6-DIGIT PIN */}
+      {/* STEP 4: CREATE 6-DIGIT DEVICE PIN */}
       {step === 'pin' && (
         <div className="flex flex-1 flex-col pt-2">
-          <button
-            type="button"
-            onClick={() => setStep('signup')}
-            aria-label={t.backAria}
-            className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-[#F7F7F5]"
-          >
-            <ArrowLeft className="h-5 w-5" aria-hidden="true" />
-          </button>
-
-          <div className="mt-4 text-center">
+          <div className="mt-8 text-center">
             <h1 className="text-2xl font-bold text-[#111111]">{t.createPinTitle}</h1>
-            <p className="mt-1 text-sm text-[#666666]">{t.createPinSub}</p>
+            <p className="mt-1 text-sm text-[#666666]">
+              {isId
+                ? 'PIN ini hanya untuk mengunci Tallyo di HP ini (terpisah dari kata sandi login).'
+                : t.createPinSub}
+            </p>
 
             <div className="mx-auto mt-8 grid max-w-xs grid-cols-6 gap-2.5">
               {[0, 1, 2, 3, 4, 5].map((i) => (
@@ -916,32 +935,45 @@ export function OnboardingFlow({
             )}
           </div>
 
-          <div className="mt-auto grid grid-cols-3 gap-3 pt-8">
-            {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((d) => (
+          <div className="mt-auto space-y-3 pt-8">
+            <div className="grid grid-cols-3 gap-3">
+              {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((d) => (
+                <button
+                  key={d}
+                  type="button"
+                  onClick={() => handlePinDigit(d, false)}
+                  className="flex h-14 items-center justify-center rounded-2xl bg-[#F7F7F5] text-xl font-bold text-[#111111] hover:bg-[#FEF9C3]"
+                >
+                  {d}
+                </button>
+              ))}
+              <div />
               <button
-                key={d}
                 type="button"
-                onClick={() => handlePinDigit(d, false)}
+                onClick={() => handlePinDigit('0', false)}
                 className="flex h-14 items-center justify-center rounded-2xl bg-[#F7F7F5] text-xl font-bold text-[#111111] hover:bg-[#FEF9C3]"
               >
-                {d}
+                0
               </button>
-            ))}
-            <div />
+              <button
+                type="button"
+                onClick={() => handleBackspace(false)}
+                aria-label={t.deleteAria}
+                className="flex h-14 items-center justify-center rounded-2xl bg-[#F7F7F5] text-[#111111]"
+              >
+                <Delete className="h-5 w-5" aria-hidden="true" />
+              </button>
+            </div>
             <button
               type="button"
-              onClick={() => handlePinDigit('0', false)}
-              className="flex h-14 items-center justify-center rounded-2xl bg-[#F7F7F5] text-xl font-bold text-[#111111] hover:bg-[#FEF9C3]"
+              onClick={() => {
+                setPin('');
+                setSignupRecoveryCode('');
+                setStep('allset');
+              }}
+              className="min-h-10 w-full text-xs font-semibold text-[#666666] hover:text-[#111111]"
             >
-              0
-            </button>
-            <button
-              type="button"
-              onClick={() => handleBackspace(false)}
-              aria-label={t.deleteAria}
-              className="flex h-14 items-center justify-center rounded-2xl bg-[#F7F7F5] text-[#111111]"
-            >
-              <Delete className="h-5 w-5" aria-hidden="true" />
+              {isId ? 'Lewati PIN dulu (bisa diaktifkan di Keamanan)' : 'Skip PIN for now'}
             </button>
           </div>
         </div>
@@ -959,23 +991,21 @@ export function OnboardingFlow({
           <div className="mt-6 divide-y divide-[#E5E5E0] rounded-2xl border border-[#E5E5E0] bg-white text-left text-sm">
             <div className="flex items-center justify-between px-4 py-3">
               <span className="text-[#666666]">{t.fullName}</span>
-              <span className="font-semibold text-[#111111]">
-                {fullName.trim() || 'Asep Joko'}
-              </span>
+              <span className="font-semibold text-[#111111]">{fullName.trim() || 'Pengguna'}</span>
             </div>
             <div className="flex items-center justify-between px-4 py-3">
               <span className="text-[#666666]">{t.username}</span>
-              <span className="font-semibold text-[#111111]">
-                @{username.trim() || 'asepjoko123'}
-              </span>
+              <span className="font-semibold text-[#111111]">@{username.trim() || 'user'}</span>
             </div>
+            {email && (
+              <div className="flex items-center justify-between px-4 py-3">
+                <span className="text-[#666666]">Email Cloud</span>
+                <span className="font-semibold text-[#111111]">{email.trim().toLowerCase()}</span>
+              </div>
+            )}
             <div className="flex items-center justify-between px-4 py-3">
               <span className="text-[#666666]">{t.security}</span>
-              <span className="font-semibold text-[#111111]">✓ PIN</span>
-            </div>
-            <div className="flex items-center justify-between px-4 py-3">
-              <span className="text-[#666666]">{t.notifications}</span>
-              <span className="font-semibold text-[#111111]">✓ {t.notifOn}</span>
+              <span className="font-semibold text-[#111111]">{pin ? '✓ PIN HP Aktif' : 'Belum diatur'}</span>
             </div>
           </div>
 
@@ -999,10 +1029,12 @@ export function OnboardingFlow({
             <Sparkles className="mt-0.5 h-5 w-5 shrink-0 text-[#111111]" aria-hidden="true" />
             <div>
               <p className="text-sm font-bold text-[#111111]">
-                {t.allSetTipTitle}
+                {isId ? 'Siap hubungkan keluarga?' : t.allSetTipTitle}
               </p>
               <p className="mt-0.5 text-xs text-[#404040]">
-                {t.allSetTipSub}
+                {isId
+                  ? 'Buka menu Keluarga untuk buat grup baru atau masukkan kode undangan 24 jam dari pasangan/orang tua.'
+                  : t.allSetTipSub}
               </p>
             </div>
           </div>

@@ -31,6 +31,7 @@ import type {
   PentyUser,
   PentyWallet,
 } from '../types/penty';
+import type { FamilyAlert } from '../types/family';
 import {
   formatMoney,
   formatShortMoney,
@@ -63,9 +64,10 @@ interface HomeScreenProps {
   bills: PentyBill[];
   transactions: PentyTransaction[];
   goals: PentyGoal[];
+  familyAlerts?: FamilyAlert[];
   onToggleHide: () => void;
   onOpenAdd: () => void;
-  onGoTab: (tab: 'home' | 'history' | 'goals' | 'insights' | 'profile') => void;
+  onGoTab: (tab: 'home' | 'history' | 'family' | 'goals' | 'insights' | 'profile') => void;
   onSelectLedger: (id: string) => void;
   onAddLedger: (ledger: Omit<PentyLedger, 'id'>) => void;
   onUpdateLedger: (id: string, patch: Partial<Omit<PentyLedger, 'id'>>) => void;
@@ -100,6 +102,7 @@ export function HomeScreen({
   bills,
   transactions,
   goals,
+  familyAlerts = [],
   onToggleHide,
   onOpenAdd,
   onGoTab,
@@ -171,7 +174,15 @@ export function HomeScreen({
   const shortMonth = new Intl.DateTimeFormat(t.locale, { month: 'short' }).format(new Date());
 
   const notificationsEnabled = user?.notificationsEnabled ?? true;
-  const activeNotifs = buildNotifications(language, currency, monthlyBudget, monthExpense, goals, bills);
+  const activeNotifs = buildNotifications(
+    language,
+    currency,
+    monthlyBudget,
+    monthExpense,
+    goals,
+    bills,
+    familyAlerts
+  );
   const notifSignature = activeNotifs.map((n) => n.id).join('|');
   const hasUnreadNotif = notificationsEnabled && notifSignature !== notifReadSignature;
 
@@ -548,6 +559,7 @@ export function HomeScreen({
         monthExpense={monthExpense}
         goals={goals}
         bills={bills}
+        familyAlerts={familyAlerts}
         onMarkRead={() => setNotifReadSignature(notifSignature)}
         onGoProfile={() => onGoTab('profile')}
       />

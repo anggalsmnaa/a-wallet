@@ -8,7 +8,9 @@ import {
   Camera,
   Check,
   Delete,
+  EyeOff,
   Trash2,
+  Users,
   X,
 } from 'lucide-react';
 import type {
@@ -20,6 +22,7 @@ import type {
   PentyWallet,
   TransactionType,
 } from '../types/penty';
+import type { BookScope, FamilyMember, FamilyRole } from '../types/family';
 import {
   formatMoney,
   getCategoryName,
@@ -40,6 +43,22 @@ interface AddTransactionFlowProps {
   categories: PentyCategory[];
   wallets: PentyWallet[];
   transactions: PentyTransaction[];
+  hasFamily?: boolean;
+  familyName?: string;
+  familyRole?: FamilyRole | null;
+  defaultBookScope?: BookScope;
+  childMembers?: FamilyMember[];
+  currentUid?: string;
+  onSaveFamilyTx?: (tx: {
+    bookType: 'family' | 'child';
+    childUid: string | null;
+    type: TransactionType;
+    amount: number;
+    categoryId: string;
+    walletId: string;
+    note: string;
+    date: string;
+  }) => Promise<void> | void;
   onSave: (tx: {
     type: TransactionType;
     amount: number;
@@ -101,6 +120,13 @@ export function AddTransactionFlow({
   categories,
   wallets,
   transactions,
+  hasFamily = false,
+  familyName,
+  familyRole = null,
+  defaultBookScope = 'personal',
+  childMembers = [],
+  currentUid,
+  onSaveFamilyTx,
   onSave,
 }: AddTransactionFlowProps) {
   const t = useT(language);
@@ -117,6 +143,11 @@ export function AddTransactionFlow({
   const [date, setDate] = useState(getTodayISO);
   const [note, setNote] = useState('');
   const [repeatMonthly, setRepeatMonthly] = useState(false);
+  const [targetBook, setTargetBook] = useState<BookScope>(defaultBookScope);
+  const [targetChildUid, setTargetChildUid] = useState<string | null>(
+    familyRole === 'child' ? currentUid ?? null : childMembers[0]?.uid ?? null
+  );
+  const [hideFromFamily, setHideFromFamily] = useState(defaultBookScope === 'personal');
   const [error, setError] = useState('');
 
   const quickChips = getQuickAddChips(currency);
@@ -134,6 +165,17 @@ export function AddTransactionFlow({
     setDate(getTodayISO());
     setNote('');
     setRepeatMonthly(false);
+    const initialBook: BookScope =
+      !hasFamily
+        ? 'personal'
+        : familyRole === 'child' && defaultBookScope === 'family'
+          ? 'child'
+          : defaultBookScope;
+    setTargetBook(initialBook);
+    setHideFromFamily(initialBook === 'personal');
+    setTargetChildUid(
+      familyRole === 'child' ? currentUid ?? null : childMembers[0]?.uid ?? null
+    );
     setError('');
   };
 
@@ -252,6 +294,51 @@ export function AddTransactionFlow({
   };
 
   const handleSave = () => {
+    const resolvedNote =
+      note.trim() ||
+      (type === 'transfer'
+        ? `${getWalletName(wallets.find((w) => w.id === walletId), language)} → ${getWalletName(
+            wallets.find((w) => w.id === toWalletId),
+            language
+          )}`
+        : '');
+
+    const saveToFamilyCloud =
+      hasFamily &&
+      onSaveFamilyTx &&
+      !hideFromFamily &&
+      targetBook !== 'personal' &&
+      type !== 'transfer';
+
+    if (saveToFamilyCloud) {
+      const resolvedBookType: 'family' | 'child' =
+        familyRole === 'child' ? 'child' : targetBook === 'child' ? 'child' : 'family';
+      const resolvedChildUid =
+        resolvedBookType === 'child'
+          ? familyRole === 'child'
+            ? currentUid ?? null
+            : targetChildUid ?? childMembers[0]?.uid ?? null
+          : null;
+      const resolvedType: TransactionType =
+        familyRole === 'child' ? 'expense' : type;
+
+      void onSaveFamilyTx({
+        bookType: resolvedBookType,
+        childUid: resolvedChildUid,
+        type: resolvedType,
+        amount: numericAmount,
+        categoryId,
+        walletId:
+          resolvedBookType === 'child' && resolvedChildUid
+            ? `child-${resolvedChildUid}`
+            : 'fam-main',
+        note: resolvedNote,
+        date,
+      });
+      setStep(4);
+      return;
+    }
+
     onSave({
       type,
       amount: numericAmount,
@@ -260,14 +347,7 @@ export function AddTransactionFlow({
       toWalletId: type === 'transfer' ? toWalletId : undefined,
       member: member.trim() || undefined,
       receiptImage,
-      note:
-        note.trim() ||
-        (type === 'transfer'
-          ? `${getWalletName(wallets.find((w) => w.id === walletId), language)} → ${getWalletName(
-              wallets.find((w) => w.id === toWalletId),
-              language
-            )}`
-          : ''),
+      note: resolvedNote,
       date,
       repeatMonthly: type === 'transfer' ? false : repeatMonthly,
     });
@@ -681,6 +761,123 @@ export function AddTransactionFlow({
                 </span>
               </button>
 
+              {/* 3-Book Selector + "Sembunyikan dari keluarga" Privacy Toggle */}
+              {hasFamily && type !== 'transfer' && (
+                <div className="space-y-3 rounded-2xl border border-[#E5E5E0] bg-[#F7F7F5] p-3.5">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-[#111111]">
+                      <Users className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>{isId ? 'Buku Tujuan' : 'Destination Book'}</span>
+                    </div>
+                    {familyName && (
+                      <span className="text-[11px] font-semibold text-[#666666]">{familyName}</span>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTargetBook('personal');
+                        setHideFromFamily(true);
+                      }}
+                      className={`min-h-9 rounded-full px-3.5 text-xs font-semibold transition-colors ${
+                        hideFromFamily || targetBook === 'personal'
+                          ? 'bg-[#111111] text-white'
+                          : 'border border-[#E5E5E0] bg-white text-[#404040]'
+                      }`}
+                    >
+                      {isId ? 'Buku Pribadi' : 'Personal Book'}
+                    </button>
+
+                    {familyRole !== 'child' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setTargetBook('family');
+                          setHideFromFamily(false);
+                        }}
+                        className={`min-h-9 rounded-full px-3.5 text-xs font-semibold transition-colors ${
+                          !hideFromFamily && targetBook === 'family'
+                            ? 'bg-[#FACC15] text-[#111111]'
+                            : 'border border-[#E5E5E0] bg-white text-[#404040]'
+                        }`}
+                      >
+                        {isId ? 'Buku Keluarga' : 'Family Book'}
+                      </button>
+                    )}
+
+                    {(familyRole === 'child' || childMembers.length > 0) &&
+                      (familyRole !== 'child' || type === 'expense') && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setTargetBook('child');
+                            setHideFromFamily(false);
+                          }}
+                          className={`min-h-9 rounded-full px-3.5 text-xs font-semibold transition-colors ${
+                            !hideFromFamily && targetBook === 'child'
+                              ? 'bg-[#FACC15] text-[#111111]'
+                              : 'border border-[#E5E5E0] bg-white text-[#404040]'
+                          }`}
+                        >
+                          {isId ? 'Buku Anak' : 'Child Book'}
+                        </button>
+                      )}
+                  </div>
+
+                  {!hideFromFamily && targetBook === 'child' && familyRole !== 'child' && childMembers.length > 1 && (
+                    <div className="flex flex-wrap gap-1.5 pt-1">
+                      {childMembers.map((cm) => (
+                        <button
+                          key={cm.uid}
+                          type="button"
+                          onClick={() => setTargetChildUid(cm.uid)}
+                          className={`rounded-full px-3 py-1 text-[11px] font-semibold ${
+                            targetChildUid === cm.uid
+                              ? 'bg-[#111111] text-white'
+                              : 'border border-[#E5E5E0] bg-white text-[#404040]'
+                          }`}
+                        >
+                          {cm.displayName}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Privacy Toggle: Sembunyikan dari keluarga */}
+                  <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-[#E5E5E0] bg-white px-3.5 py-2.5">
+                    <div className="flex items-start gap-2.5">
+                      <EyeOff className="mt-0.5 h-4 w-4 shrink-0 text-[#111111]" aria-hidden="true" />
+                      <div>
+                        <p className="text-xs font-bold text-[#111111]">
+                          {isId ? 'Sembunyikan dari keluarga' : 'Hide from family'}
+                        </p>
+                        <p className="text-[11px] text-[#666666]">
+                          {isId
+                            ? 'Masuk ke Buku Pribadi saja, tidak terlihat anggota lain.'
+                            : 'Saves only to Personal Book, invisible to family members.'}
+                        </p>
+                      </div>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={hideFromFamily}
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        setHideFromFamily(checked);
+                        if (checked) {
+                          setTargetBook('personal');
+                        } else {
+                          setTargetBook(familyRole === 'child' ? 'child' : 'family');
+                        }
+                      }}
+                      className="h-5 w-5 shrink-0 accent-[#111111]"
+                    />
+                  </label>
+                </div>
+              )}
+
               {/* Wallet Selector (only for expense/income, since transfer already picked both) */}
               {type !== 'transfer' && (
                 <div>
@@ -881,6 +1078,24 @@ export function AddTransactionFlow({
                     : getCategoryName(selectedCategory, language)}
                 </span>
               </div>
+              {hasFamily && type !== 'transfer' && (
+                <div className="flex justify-between px-4 py-3">
+                  <span className="text-[#666666]">{isId ? 'Buku' : 'Book'}</span>
+                  <span className="font-semibold">
+                    {hideFromFamily || targetBook === 'personal'
+                      ? isId
+                        ? 'Buku Pribadi (Disembunyikan)'
+                        : 'Personal Book (Private)'
+                      : targetBook === 'child'
+                        ? isId
+                          ? 'Buku Anak'
+                          : 'Child Book'
+                        : isId
+                          ? 'Buku Keluarga'
+                          : 'Family Book'}
+                  </span>
+                </div>
+              )}
               {member && (
                 <div className="flex justify-between px-4 py-3">
                   <span className="text-[#666666]">{isId ? 'Anggota' : 'Member'}</span>

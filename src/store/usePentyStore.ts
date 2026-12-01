@@ -19,6 +19,7 @@ import {
   hashRecoveryCode,
 } from '../utils/security';
 import { generateFamilyCode } from '../lib/supabase';
+import type { PersonalCloudState } from '../lib/cloudFamily';
 import {
   getDefaultCurrencyForLanguage,
   getDefaultMonthlyBudget,
@@ -530,6 +531,36 @@ export function usePentyStore() {
     } catch {
       return { ok: false, error: 'Invalid JSON format' };
     }
+  }, []);
+
+  const hydrateFromCloud = useCallback((remote: PersonalCloudState) => {
+    setState((prev) => {
+      const nextLedgers =
+        Array.isArray(remote.ledgers) && remote.ledgers.length > 0 ? remote.ledgers : prev.ledgers;
+      const nextActiveLedger =
+        remote.activeLedgerId && nextLedgers.some((l) => l.id === remote.activeLedgerId)
+          ? remote.activeLedgerId
+          : nextLedgers[0].id;
+      return {
+        ...prev,
+        currency: remote.currency ?? prev.currency,
+        monthlyBudget:
+          typeof remote.monthlyBudget === 'number' ? remote.monthlyBudget : prev.monthlyBudget,
+        activeLedgerId: nextActiveLedger,
+        ledgers: nextLedgers,
+        categories:
+          Array.isArray(remote.categories) && remote.categories.length > 0
+            ? remote.categories
+            : prev.categories,
+        wallets:
+          Array.isArray(remote.wallets) && remote.wallets.length > 0
+            ? remote.wallets
+            : prev.wallets,
+        bills: Array.isArray(remote.bills) ? remote.bills : prev.bills,
+        transactions: Array.isArray(remote.transactions) ? remote.transactions : prev.transactions,
+        goals: Array.isArray(remote.goals) ? remote.goals : prev.goals,
+      };
+    });
   }, []);
 
   const setActiveLedger = useCallback((ledgerId: string) => {
@@ -1125,6 +1156,7 @@ export function usePentyStore() {
     resetPinFailures,
     deleteAccount,
     importBackup,
+    hydrateFromCloud,
     toggleHideBalances,
     setMonthlyBudget,
     setCategoryBudget,

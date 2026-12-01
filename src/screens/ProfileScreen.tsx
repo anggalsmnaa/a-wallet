@@ -54,6 +54,10 @@ interface ProfileScreenProps {
   onChangeLanguage: (lang: AppLanguage) => void;
   onChangeCurrency: (curr: AppCurrency) => void;
   onSetBudget: (amount: number) => void;
+  cloudFamilyName?: string | null;
+  cloudFamilyRole?: 'admin' | 'adult' | 'child' | null;
+  cloudSignedIn?: boolean;
+  onOpenFamily?: () => void;
   onJoinFamily: (code: string) => void;
   onLeaveFamily: () => void;
   onExportCSV: () => void;
@@ -94,6 +98,10 @@ export function ProfileScreen({
   onChangeLanguage,
   onChangeCurrency,
   onSetBudget,
+  cloudFamilyName,
+  cloudFamilyRole,
+  cloudSignedIn = false,
+  onOpenFamily,
   onJoinFamily,
   onLeaveFamily,
   onExportCSV,
@@ -406,26 +414,37 @@ export function ProfileScreen({
             </span>
           </button>
 
-          {/* Family Connection via Username only (no Family ID) */}
+          {/* Cloud Family & Sync row — opens dedicated Family Hub */}
           <button
             type="button"
             onClick={() => {
-              setFamilyError('');
-              setFamilyOpen((o) => !o);
+              if (onOpenFamily) {
+                onOpenFamily();
+              } else {
+                setFamilyError('');
+                setFamilyOpen((o) => !o);
+              }
             }}
             className="flex min-h-13 w-full items-center justify-between px-4 text-left hover:bg-[#F7F7F5]"
           >
             <span className="flex items-center gap-3 text-sm font-medium text-[#111111]">
               <Users className="h-4 w-4 text-[#111111]" aria-hidden="true" />
-              {isId ? 'Koneksi Keluarga' : 'Family Connection'}
+              {isId ? 'Keluarga & Cloud Sync' : 'Family & Cloud Sync'}
             </span>
             <span className="flex items-center gap-1 text-xs font-semibold text-[#666666]">
-              {user?.joinedFamilyCode ? (
+              {cloudFamilyName ? (
                 <span className="rounded-full bg-[#FEF9C3] px-2.5 py-0.5 font-bold text-[#111111]">
-                  @{user.joinedFamilyCode.replace(/^@+/, '')}
+                  {cloudFamilyName}
+                  {cloudFamilyRole
+                    ? ` · ${cloudFamilyRole === 'admin' ? 'Admin' : cloudFamilyRole === 'adult' ? 'Dewasa' : 'Anak'}`
+                    : ''}
+                </span>
+              ) : cloudSignedIn ? (
+                <span className="rounded-full bg-[#F7F7F5] px-2.5 py-0.5 font-bold text-[#111111]">
+                  {isId ? 'Cloud Aktif' : 'Cloud Ready'}
                 </span>
               ) : (
-                <span>{isId ? 'Belum terhubung' : 'Not connected'}</span>
+                <span>{isId ? 'Akun Lokal' : 'Local Only'}</span>
               )}
               <ChevronRight className="h-4 w-4" aria-hidden="true" />
             </span>

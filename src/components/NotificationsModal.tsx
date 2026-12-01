@@ -1,5 +1,6 @@
-import { AlertTriangle, BellOff, CalendarClock, Check, Sparkles, Target, X } from 'lucide-react';
+import { AlertTriangle, BellOff, CalendarClock, Check, Sparkles, Target, Users, X } from 'lucide-react';
 import type { AppCurrency, AppLanguage, PentyBill, PentyGoal } from '../types/penty';
+import type { FamilyAlert } from '../types/family';
 import { formatMoney, useT } from '../i18n/translations';
 import { formatFullDate, getMonthKey, getTodayISO } from '../utils/format';
 
@@ -20,6 +21,7 @@ interface NotificationsModalProps {
   monthExpense: number;
   goals: PentyGoal[];
   bills?: PentyBill[];
+  familyAlerts?: FamilyAlert[];
   onMarkRead: () => void;
   onGoProfile: () => void;
 }
@@ -30,13 +32,24 @@ export function buildNotifications(
   monthlyBudget: number,
   monthExpense: number,
   goals: PentyGoal[],
-  bills: PentyBill[] = []
+  bills: PentyBill[] = [],
+  familyAlerts: FamilyAlert[] = []
 ): NotificationItem[] {
   const t = useT(language);
   const isId = language === 'id';
   const items: NotificationItem[] = [];
   const today = getTodayISO();
   const currentMonth = getMonthKey(today);
+
+  // Cloud Family Alerts (Big Expenses, Money Requests, Goal Deposits)
+  for (const fa of familyAlerts.slice(0, 6)) {
+    items.push({
+      id: `fam-${fa.id}`,
+      kind: fa.kind === 'big_expense' ? 'danger' : fa.kind === 'money_request' ? 'warning' : 'success',
+      title: fa.title,
+      body: fa.body,
+    });
+  }
 
   // Upcoming or overdue bills
   for (const bill of bills) {
@@ -113,13 +126,22 @@ export function NotificationsModal({
   monthExpense,
   goals,
   bills = [],
+  familyAlerts = [],
   onMarkRead,
   onGoProfile,
 }: NotificationsModalProps) {
   const t = useT(language);
   if (!open) return null;
 
-  const items = buildNotifications(language, currency, monthlyBudget, monthExpense, goals, bills);
+  const items = buildNotifications(
+    language,
+    currency,
+    monthlyBudget,
+    monthExpense,
+    goals,
+    bills,
+    familyAlerts
+  );
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-4 pb-24 sm:items-center sm:pb-4">
@@ -166,13 +188,15 @@ export function NotificationsModal({
           <div className="mt-4 max-h-80 space-y-2.5 overflow-y-auto">
             {items.map((item) => {
               const Icon =
-                item.id.startsWith('bill-')
-                  ? CalendarClock
-                  : item.kind === 'danger' || item.kind === 'warning'
-                    ? AlertTriangle
-                    : item.kind === 'success'
-                      ? Target
-                      : Sparkles;
+                item.id.startsWith('fam-')
+                  ? Users
+                  : item.id.startsWith('bill-')
+                    ? CalendarClock
+                    : item.kind === 'danger' || item.kind === 'warning'
+                      ? AlertTriangle
+                      : item.kind === 'success'
+                        ? Target
+                        : Sparkles;
               const tone =
                 item.kind === 'danger'
                   ? 'border-[#C4271B]/30 bg-[#FEF3F2] text-[#C4271B]'
